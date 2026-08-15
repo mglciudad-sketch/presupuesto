@@ -62,8 +62,9 @@ export function hoy() {
   return aTextoFecha(new Date());
 }
 
-const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-               'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// Se exporta porque la rejilla de meses necesita los doce nombres sueltos.
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+                      'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 /** "2026-08" → "agosto 2026" */
 export function nombreMes(mes) {

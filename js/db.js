@@ -142,6 +142,17 @@ export async function movimientosDelMes(mes) {
   );
 }
 
+/**
+ * Los meses que tienen algo apuntado, como conjunto: {"2026-07", "2026-08"}.
+ * Sirve para marcar con un punto los meses con datos en la rejilla de meses.
+ * Igual que en contarUsosDeCategoria, recorremos todo: con unos miles de
+ * movimientos son milisegundos, y la rejilla solo se abre cuando la pides.
+ */
+export async function mesesConMovimientos() {
+  const movimientos = await todosLosMovimientos();
+  return new Set(movimientos.map((m) => m.mes));
+}
+
 /** Todos los movimientos, sin filtrar. Lo usaremos para la vista anual y el backup. */
 export async function todosLosMovimientos() {
   return conAlmacen(MOVIMIENTOS, 'readonly', (almacen) => promesa(almacen.getAll()));

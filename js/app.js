@@ -7,9 +7,11 @@
 import {
   sembrarCategoriasSiHaceFalta, obtenerCategorias, guardarCategoria, borrarCategoria,
   contarUsosDeCategoria, guardarMovimiento, borrarMovimiento, movimientosDelMes,
+  mesesConMovimientos,
 } from './db.js';
 import {
   formatearEuros, formatearNumero, hoy, mesDeFecha, nombreMes, desplazarMes, etiquetaDia,
+  MESES,
 } from './datos.js';
 
 // --- Estado ---
@@ -21,6 +23,7 @@ const estado = {
   categoriaId: null,        // la categoría elegida (null = todavía ninguna)
   fecha: hoy(),             // la fecha del movimiento nuevo
   tipoCategorias: 'gasto',  // qué pestaña se ve en la pantalla de categorías
+  anioRejilla: null,        // el año que se ve en la rejilla de meses
 };
 
 // --- Atajos para no repetir document.getElementById cien veces ---
@@ -39,6 +42,10 @@ const elementos = {
   guardar: $('guardar'),
   cambiarFecha: $('cambiar-fecha'),
   selectorFecha: $('selector-fecha'),
+  hojaMeses: $('hoja-meses'),
+  fondoMeses: $('fondo-meses'),
+  rejillaMeses: $('rejilla-meses'),
+  anioActual: $('anio-actual'),
   hojaCategorias: $('hoja-categorias'),
   fondoCategorias: $('fondo-categorias'),
   listaCategorias: $('lista-categorias'),
@@ -135,7 +142,15 @@ function crearFilaMovimiento(movimiento) {
     <div class="movimiento-importe ${clase}">${signo}${formatearEuros(movimiento.importe)}</div>
     <button class="movimiento-borrar" aria-label="Borrar">✕</button>`;
 
+  // Borrar no se puede deshacer, así que se pregunta antes, igual que al borrar
+  // una categoría. El mensaje dice qué se va a borrar: un «¿Seguro?» a secas no
+  // sirve de nada si has tocado la fila que no era.
   fila.querySelector('.movimiento-borrar').addEventListener('click', async () => {
+    const nombre = categoria?.nombre ?? 'sin categoría';
+    const aviso = `¿Borrar el ${esIngreso ? 'ingreso' : 'gasto'} de ` +
+                  `${formatearEuros(movimiento.importe)} en ${nombre}?`;
+    if (!confirm(aviso)) return;
+
     await borrarMovimiento(movimiento.id);
     pintarMes();
   });
@@ -148,6 +163,55 @@ function escapar(texto) {
   const div = document.createElement('div');
   div.textContent = texto;
   return div.innerHTML;
+}
+
+// ====== Rejilla de meses ======
+// Para ir a un mes lejano sin dar veinte toques a la flecha. Se abre tocando el
+// título del mes en la cabecera.
+
+async function abrirMeses() {
+  estado.anioRejilla = Number(estado.mes.slice(0, 4));
+  elementos.hojaMeses.hidden = false;
+  elementos.fondoMeses.hidden = false;
+  await pintarRejillaMeses();
+}
+
+function cerrarMeses() {
+  elementos.hojaMeses.hidden = true;
+  elementos.fondoMeses.hidden = true;
+}
+
+async function pintarRejillaMeses() {
+  elementos.anioActual.textContent = estado.anioRejilla;
+
+  // Qué meses tienen algo apuntado, para marcarlos con el punto dorado.
+  const conDatos = await mesesConMovimientos();
+
+  elementos.rejillaMeses.innerHTML = '';
+
+  for (let i = 0; i < 12; i++) {
+    const mes = `${estado.anioRejilla}-${String(i + 1).padStart(2, '0')}`;
+
+    const boton = document.createElement('button');
+    boton.className = 'mes-opcion';
+    boton.classList.toggle('actual', mes === estado.mes);
+    boton.classList.toggle('con-datos', conDatos.has(mes));
+    boton.textContent = MESES[i];
+
+    boton.addEventListener('click', () => irAlMes(mes));
+    elementos.rejillaMeses.appendChild(boton);
+  }
+}
+
+function irAlMes(mes) {
+  estado.mes = mes;
+  cerrarMeses();
+  pintarMes();
+}
+
+function desplazarAnio(anios) {
+  estado.anioRejilla += anios;
+  pintarRejillaMeses();
 }
 
 // ====== Hoja de alta ======
@@ -392,6 +456,14 @@ function conectarEventos() {
     pintarMes();
   });
 
+  // --- Rejilla de meses ---
+  elementos.tituloMes.addEventListener('click', abrirMeses);
+  $('cerrar-meses').addEventListener('click', cerrarMeses);
+  elementos.fondoMeses.addEventListener('click', cerrarMeses);
+  $('anio-anterior').addEventListener('click', () => desplazarAnio(-1));
+  $('anio-siguiente').addEventListener('click', () => desplazarAnio(1));
+  $('ir-a-hoy').addEventListener('click', () => irAlMes(mesDeFecha(hoy())));
+
   $('cambiar-tema').addEventListener('click', alternarTema);
   $('abrir-alta').addEventListener('click', abrirHoja);
   $('cancelar-alta').addEventListener('click', cerrarHoja);
@@ -442,6 +514,14 @@ function conectarEventos() {
     // manda ella: si no, al escribir "Gasolina" el teclado numérico robaría letras.
     if (!elementos.hojaCategorias.hidden) {
       if (evento.key === 'Escape') cerrarCategorias();
+      return;
+    }
+
+    // La rejilla de meses se abre sola, nunca a la vez que el alta.
+    if (!elementos.hojaMeses.hidden) {
+      if (evento.key === 'Escape')     cerrarMeses();
+      if (evento.key === 'ArrowLeft')  desplazarAnio(-1);
+      if (evento.key === 'ArrowRight') desplazarAnio(1);
       return;
     }
 

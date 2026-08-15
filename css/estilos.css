@@ -26,6 +26,11 @@
      los necesita. TODO número negativo va en rojo, sin excepciones. */
   --color-positivo:       #1E6B4F;
   --color-negativo:       #C62828;
+  /* Segunda extensión: el azul medio nació para BORDES sobre fondo claro. Usado
+     como color de TEXTO sobre el marino del modo oscuro da 1,86:1 de contraste
+     (ilegible; el mínimo es 4,5:1). Este token es "azul medio, pero para texto":
+     idéntico en claro, aclarado en oscuro. */
+  --color-texto-suave:    #2E4A7D;
   /* La cabecera es siempre marino, en modo claro y en oscuro. Sobre ese fondo,
      un rojo oscuro no se lee: necesita su propia versión más clara. */
   --color-negativo-alto:  #FF8A8A;
@@ -47,6 +52,7 @@
   --color-accent-soft:    #2E4A7D;
   --color-positivo:       #5FBF95;
   --color-negativo:       #FF8A8A;
+  --color-texto-suave:    #8FA6CE;  /* el azul medio aclarado, para que se lea */
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -102,11 +108,26 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   padding-bottom: 10px;
 }
 
-.selector-mes h1 {
+/* El título del mes es un botón que abre la rejilla de meses. El ▾ dorado es la
+   única pista de que se puede tocar: sin él, nadie lo descubriría. */
+#titulo-mes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 19px;
   font-weight: 600;
   text-transform: capitalize;
+  color: #FFFFFF;
+  padding: 3px 7px;
+  margin-left: -7px;          /* compensa el padding: el texto sigue alineado */
+  border-radius: var(--radio);
 }
+#titulo-mes::after {
+  content: '▾';
+  font-size: 11px;
+  color: var(--color-accent);
+}
+#titulo-mes:active { background: #2E4A7D; }
 
 .acciones-cabecera { display: flex; align-items: center; gap: 2px; }
 
@@ -175,7 +196,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--color-primary-medium);
+  color: var(--color-texto-suave);
 }
 .cabecera-dia span:last-child {
   font-family: 'IBM Plex Mono', 'Courier New', monospace;
@@ -298,7 +319,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .hueco { width: 62px; }
 
 .boton-texto {
-  color: var(--color-primary-medium);
+  color: var(--color-texto-suave);
   font-size: 13px;
   font-weight: 500;
   padding: 6px 2px;
@@ -313,7 +334,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--color-primary-medium);
+  color: var(--color-texto-suave);
 }
 .conmutador-opcion.activa { background: var(--color-primary); color: #FFFFFF; }
 :root[data-theme="dark"] .conmutador-opcion.activa { background: var(--color-primary-medium); }
@@ -371,7 +392,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   border-color: var(--color-accent);
   font-weight: 600;
 }
-.categoria-nueva { border-style: dashed; color: var(--color-primary-medium); }
+.categoria-nueva { border-style: dashed; color: var(--color-texto-suave); }
 
 /* ====== Teclado numérico ====== */
 .teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -386,7 +407,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
   border-radius: var(--radio);
 }
 .teclado button:active { background: var(--color-primary-pale); }
-.tecla-suave { color: var(--color-primary-medium); font-size: 15px; }
+.tecla-suave { color: var(--color-texto-suave); font-size: 15px; }
 
 /* ====== Botón guardar / crear ====== */
 .boton-guardar {
@@ -449,6 +470,64 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 
 .fila-nueva { display: flex; gap: 7px; }
 .entrada-icono { width: 54px; text-align: center; font-size: 18px; flex-shrink: 0; }
+
+/* ====== Rejilla de meses ====== */
+.selector-anio { display: flex; align-items: center; gap: 4px; }
+
+/* Como .boton-icono, pero para fondo claro: el de la cabecera va siempre en blanco. */
+.boton-anio {
+  width: 34px; height: 34px;
+  font-size: 19px;
+  line-height: 1;
+  color: var(--color-texto-suave);
+  border-radius: var(--radio);
+}
+.boton-anio:active { background: var(--color-primary-pale); }
+
+.anio-actual {
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 600;
+  min-width: 52px;
+  text-align: center;
+}
+
+.rejilla-meses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+.mes-opcion {
+  position: relative;
+  padding: 14px 4px 17px;
+  font-size: 13px;
+  text-transform: capitalize;
+  color: var(--color-on-surface);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radio);
+}
+.mes-opcion:active { background: var(--color-primary-pale); }
+
+/* Punto dorado: este mes tiene algo apuntado. Evita pasearse por meses vacíos. */
+.mes-opcion.con-datos::after {
+  content: '';
+  position: absolute;
+  left: 50%; bottom: 7px;
+  transform: translateX(-50%);
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* El mes que se está viendo, con los colores del callout del sistema. */
+.mes-opcion.actual {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+.pie-meses { font-size: 11px; font-style: italic; color: var(--color-muted); text-align: center; }
+
+#ir-a-hoy { text-align: right; }
 
 .selector-fecha { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
 

@@ -24,7 +24,9 @@
 
     <div class="selector-mes">
       <button class="boton-icono" id="mes-anterior" aria-label="Mes anterior">‹</button>
-      <h1 id="titulo-mes">—</h1>
+      <!-- El título es un botón: al tocarlo se abre la rejilla de meses. El ▾ que
+           lleva detrás (puesto desde el CSS) es lo que avisa de que se puede tocar. -->
+      <h1><button type="button" id="titulo-mes" aria-label="Elegir mes">—</button></h1>
       <div class="acciones-cabecera">
         <button class="boton-icono" id="mes-siguiente" aria-label="Mes siguiente">›</button>
         <button class="boton-icono tema" id="cambiar-tema" aria-label="Cambiar modo">◐</button>
@@ -96,6 +98,26 @@
 
     <!-- Selector de fecha nativo, oculto hasta que pulsas "Hoy" -->
     <input type="date" id="selector-fecha" class="selector-fecha">
+  </section>
+
+  <!-- ====== Hoja para elegir mes ====== -->
+  <!-- Saltar a marzo de 2025 con la flecha ‹ son diecisiete toques. Con esto, dos. -->
+  <div class="fondo-oscuro" id="fondo-meses" hidden></div>
+
+  <section class="hoja" id="hoja-meses" hidden aria-label="Elegir mes">
+    <div class="hoja-cabecera">
+      <button class="boton-texto" id="cerrar-meses">Cerrar</button>
+      <div class="selector-anio">
+        <button class="boton-anio" id="anio-anterior" aria-label="Año anterior">‹</button>
+        <strong class="anio-actual" id="anio-actual">—</strong>
+        <button class="boton-anio" id="anio-siguiente" aria-label="Año siguiente">›</button>
+      </div>
+      <button class="boton-texto" id="ir-a-hoy">Hoy</button>
+    </div>
+
+    <div class="rejilla-meses" id="rejilla-meses"></div>
+
+    <p class="pie-meses">El punto dorado marca los meses con movimientos apuntados.</p>
   </section>
 
   <!-- ====== Hoja de categorías ====== -->
