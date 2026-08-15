@@ -33,6 +33,17 @@ IndexedDB, **solo en el dispositivo**: no hay servidor, ni cuenta, ni nube.
 | 5 | Visión anual: 12 meses de un vistazo, ahorro acumulado, proyección | ⬜ |
 | 6 | Pulido: exportar/importar backup, buscador, edición de movimientos | ⬜ |
 
+### Qué hay publicado
+
+| `VERSION` | Qué entró |
+|---|---|
+| `presupuesto-v1` | Fases 1 y 2: núcleo e instalable |
+| `presupuesto-v2` | Fase 2b: rejilla de meses, confirmar borrado, contraste en oscuro |
+| `presupuesto-v3` | *(no llegó a publicarse: se quedó corta durante la fase 3)* |
+| `presupuesto-v4` | Fase 3 completa: gastos fijos, y sin service worker en local |
+
+`VERSION_DB` va por **2** (v1 → v2 añadió el almacén `recurrentes`).
+
 ### Lo que entró en la 2b
 
 - **Rejilla de meses.** El título del mes de la cabecera es un botón (lleva un ▾
@@ -117,6 +128,30 @@ vuelve a aparecer.
 > **se descartó**: con tres meses atrasados, resolver el último daba por
 > resueltos los dos anteriores y desaparecían sin preguntar. La lista hace que
 > el orden en que los resuelves dé igual.
+
+---
+
+## Lo siguiente: Fase 4 — Ver en qué se va el dinero
+
+Ahora mismo la app te dice *cuánto* gastas, pero no *en qué*. Los datos ya están
+todos guardados; falta enseñarlos.
+
+Dos vistas, y merece la pena hacerlas en este orden:
+
+1. **Reparto del mes por categoría.** En qué se fue el dinero de agosto,
+   ordenado de mayor a menor, con su porcentaje. Es la que más se mira.
+2. **Evolución mes a mes.** Si gastas más o menos que antes, y en qué.
+
+**Sin librerías de gráficos.** El proyecto no tiene compilación ni dependencias y
+no vamos a empezar ahora por un gráfico: unas barras se dibujan con CSS, y si
+hace falta algo redondo, con un `<svg>` a mano. Una librería de gráficos pesa más
+que toda la app junta y habría que servirla desde el propio proyecto para que
+siga funcionando sin cobertura.
+
+Decisiones abiertas para cuando se empiece: dónde vive la pantalla (¿otra entrada
+en el menú ≡?), si el reparto va en barras o en anillo, y cuántos meses enseña la
+evolución. Los colores de categoría **ya están guardados** en cada categoría
+(campo `color`), puestos desde la fase 1 pensando en esto.
 
 ---
 
