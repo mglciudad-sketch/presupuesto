@@ -7,11 +7,12 @@
 import {
   sembrarCategoriasSiHaceFalta, obtenerCategorias, guardarCategoria, borrarCategoria,
   contarUsosDeCategoria, guardarMovimiento, borrarMovimiento, movimientosDelMes,
-  mesesConMovimientos,
+  mesesConMovimientos, obtenerRecurrentes, guardarRecurrente, borrarRecurrente,
+  marcarOcurrenciaResuelta,
 } from './db.js';
 import {
   formatearEuros, formatearNumero, hoy, mesDeFecha, nombreMes, desplazarMes, etiquetaDia,
-  MESES,
+  MESES, PERIODICIDADES, ocurrenciasPendientes, fechaDelMes, aCentimos,
 } from './datos.js';
 
 // --- Estado ---
@@ -24,6 +25,12 @@ const estado = {
   fecha: hoy(),             // la fecha del movimiento nuevo
   tipoCategorias: 'gasto',  // qué pestaña se ve en la pantalla de categorías
   anioRejilla: null,        // el año que se ve en la rejilla de meses
+  mesResaltado: null,       // qué mes sale marcado en la rejilla
+  mesInicioFijo: null,      // el mes elegido para el fijo que se está creando
+  recurrentes: [],          // los gastos e ingresos fijos definidos
+  pendientes: [],           // [{recurrente, mes}] que tocan y aún no se han resuelto
+  tipoFijo: 'gasto',        // qué se está dando de alta en el formulario de fijos
+  categoriaIdFijo: null,    // la categoría elegida para el fijo nuevo
 };
 
 // --- Atajos para no repetir document.getElementById cien veces ---
@@ -46,6 +53,35 @@ const elementos = {
   fondoMeses: $('fondo-meses'),
   rejillaMeses: $('rejilla-meses'),
   anioActual: $('anio-actual'),
+  // Menú
+  hojaMenu: $('hoja-menu'),
+  fondoMenu: $('fondo-menu'),
+  // Gastos fijos
+  hojaFijos: $('hoja-fijos'),
+  fondoFijos: $('fondo-fijos'),
+  listaFijos: $('lista-fijos'),
+  gastoFijoMensual: $('gasto-fijo-mensual'),
+  gastoFijoNota: $('gasto-fijo-nota'),
+  // Alta de gasto fijo
+  hojaNuevoFijo: $('hoja-nuevo-fijo'),
+  fondoNuevoFijo: $('fondo-nuevo-fijo'),
+  formularioFijo: $('formulario-fijo'),
+  fijoNombre: $('fijo-nombre'),
+  fijoImporte: $('fijo-importe'),
+  fijoVariable: $('fijo-variable'),
+  fijoPeriodicidad: $('fijo-periodicidad'),
+  fijoDia: $('fijo-dia'),
+  fijoDesde: $('fijo-desde'),
+  categoriasFijo: $('categorias-fijo'),
+  avisoAtraso: $('aviso-atraso'),
+  crearFijo: $('crear-fijo'),
+  // Pendientes
+  avisoPendientes: $('aviso-pendientes'),
+  avisoTitulo: $('aviso-titulo'),
+  avisoDetalle: $('aviso-detalle'),
+  hojaPendientes: $('hoja-pendientes'),
+  fondoPendientes: $('fondo-pendientes'),
+  listaPendientes: $('lista-pendientes'),
   hojaCategorias: $('hoja-categorias'),
   fondoCategorias: $('fondo-categorias'),
   listaCategorias: $('lista-categorias'),
@@ -166,11 +202,25 @@ function escapar(texto) {
 }
 
 // ====== Rejilla de meses ======
-// Para ir a un mes lejano sin dar veinte toques a la flecha. Se abre tocando el
-// título del mes en la cabecera.
+// Sirve para dos cosas: saltar de mes en la pantalla principal, y elegir el mes
+// de inicio de un gasto fijo. Es la misma rejilla en los dos sitios a propósito
+// —una sola forma de elegir un mes en toda la app— y sustituye al calendario
+// nativo del navegador, donde el año no se ve que se pueda cambiar.
 
-async function abrirMeses() {
-  estado.anioRejilla = Number(estado.mes.slice(0, 4));
+let alElegirMes = irAlMes;          // a quién avisa la rejilla al tocar un mes
+
+/**
+ * @param {{mesResaltado?: string, alElegir?: Function, porEncimaDeTodo?: boolean}} opciones
+ *        `porEncimaDeTodo` la sube por encima del alta de fijos, que ya está alta.
+ */
+async function abrirMeses(opciones = {}) {
+  alElegirMes = opciones.alElegir ?? irAlMes;
+  estado.mesResaltado = opciones.mesResaltado ?? estado.mes;
+  estado.anioRejilla = Number(estado.mesResaltado.slice(0, 4));
+
+  elementos.hojaMeses.classList.toggle('hoja-cima', !!opciones.porEncimaDeTodo);
+  elementos.fondoMeses.classList.toggle('fondo-cima', !!opciones.porEncimaDeTodo);
+
   elementos.hojaMeses.hidden = false;
   elementos.fondoMeses.hidden = false;
   await pintarRejillaMeses();
@@ -194,11 +244,11 @@ async function pintarRejillaMeses() {
 
     const boton = document.createElement('button');
     boton.className = 'mes-opcion';
-    boton.classList.toggle('actual', mes === estado.mes);
+    boton.classList.toggle('actual', mes === estado.mesResaltado);
     boton.classList.toggle('con-datos', conDatos.has(mes));
     boton.textContent = MESES[i];
 
-    boton.addEventListener('click', () => irAlMes(mes));
+    boton.addEventListener('click', () => alElegirMes(mes));
     elementos.rejillaMeses.appendChild(boton);
   }
 }
@@ -212,6 +262,337 @@ function irAlMes(mes) {
 function desplazarAnio(anios) {
   estado.anioRejilla += anios;
   pintarRejillaMeses();
+}
+
+// ====== Menú ======
+
+function abrirMenu()  { elementos.hojaMenu.hidden = false; elementos.fondoMenu.hidden = false; }
+function cerrarMenu() { elementos.hojaMenu.hidden = true;  elementos.fondoMenu.hidden = true;  }
+
+// ====== Gastos e ingresos fijos ======
+
+async function abrirFijos() {
+  cerrarMenu();
+  estado.recurrentes = await obtenerRecurrentes();
+  pintarFijos();
+  elementos.hojaFijos.hidden = false;
+  elementos.fondoFijos.hidden = false;
+}
+
+function cerrarFijos() {
+  elementos.hojaFijos.hidden = true;
+  elementos.fondoFijos.hidden = true;
+}
+
+/**
+ * Lo que se va cada mes pase lo que pase. Un trimestral de 90 € son 30 €/mes y
+ * un anual de 600 € son 50 €/mes: para comparar hay que llevarlo todo a la misma
+ * unidad. Solo cuenta los gastos; los ingresos fijos se muestran aparte.
+ */
+function gastoFijoMensual() {
+  let centimos = 0;
+  for (const r of estado.recurrentes) {
+    if (r.tipo !== 'gasto') continue;
+    centimos += Math.round(r.importe / PERIODICIDADES[r.periodicidad].meses);
+  }
+  return centimos;
+}
+
+function pintarFijos() {
+  elementos.gastoFijoMensual.textContent = formatearEuros(gastoFijoMensual());
+
+  const ingresos = estado.recurrentes.filter((r) => r.tipo === 'ingreso');
+  const gastos   = estado.recurrentes.filter((r) => r.tipo === 'gasto');
+  elementos.gastoFijoNota.textContent = ingresos.length
+    ? `${gastos.length} gasto(s) fijo(s) · ${ingresos.length} ingreso(s) fijo(s)`
+    : `${gastos.length} gasto(s) fijo(s)`;
+
+  elementos.listaFijos.innerHTML = '';
+
+  if (estado.recurrentes.length === 0) {
+    elementos.listaFijos.innerHTML = `
+      <div class="vacio">
+        <strong>Sin gastos fijos</strong>
+        Define aquí la nómina, el alquiler o las suscripciones y la app te
+        recordará apuntarlos cada vez que toquen.
+      </div>`;
+    return;
+  }
+
+  for (const recurrente of estado.recurrentes) {
+    elementos.listaFijos.appendChild(crearFilaFijo(recurrente));
+  }
+}
+
+function crearFilaFijo(recurrente) {
+  const categoria = estado.categorias.find((c) => c.id === recurrente.categoriaId);
+  const esIngreso = recurrente.tipo === 'ingreso';
+
+  const detalle = [
+    PERIODICIDADES[recurrente.periodicidad].nombre,
+    `día ${recurrente.dia}`,
+    recurrente.importeVariable ? 'importe variable' : null,
+  ].filter(Boolean).join(' · ');
+
+  const fila = document.createElement('div');
+  fila.className = 'fila-fijo';
+  fila.innerHTML = `
+    <span class="fila-fijo-icono">${categoria?.icono ?? '🔁'}</span>
+    <span class="fila-fijo-texto">
+      <span class="fila-fijo-nombre">${escapar(recurrente.nombre)}</span>
+      <span class="fila-fijo-detalle">${detalle}</span>
+    </span>
+    <span class="fila-fijo-importe ${esIngreso ? 'positivo' : 'negativo'}">${
+      esIngreso ? '+' : '−'}${formatearEuros(recurrente.importe)}</span>
+    <button class="movimiento-borrar" aria-label="Borrar ${escapar(recurrente.nombre)}">✕</button>`;
+
+  fila.querySelector('button').addEventListener('click', async () => {
+    if (!confirm(`¿Borrar el fijo "${recurrente.nombre}"?\n\n` +
+                 `Los movimientos que ya se apuntaron con él se quedan como están.`)) return;
+    await borrarRecurrente(recurrente.id);
+    estado.recurrentes = await obtenerRecurrentes();
+    pintarFijos();
+    await refrescarPendientes();
+  });
+
+  return fila;
+}
+
+// --- Formulario de alta de un fijo ---
+
+function abrirNuevoFijo() {
+  estado.tipoFijo = 'gasto';
+  estado.categoriaIdFijo = null;
+  elementos.formularioFijo.reset();
+  estado.mesInicioFijo = estado.mes;          // por defecto, desde el mes que miras
+  elementos.fijoDia.value = 1;
+  actualizarTipoFijo();
+  actualizarAvisoAtraso();
+  elementos.hojaNuevoFijo.hidden = false;
+  elementos.fondoNuevoFijo.hidden = false;
+}
+
+function cerrarNuevoFijo() {
+  elementos.hojaNuevoFijo.hidden = true;
+  elementos.fondoNuevoFijo.hidden = true;
+}
+
+function actualizarTipoFijo() {
+  for (const boton of document.querySelectorAll('#conmutador-fijo .conmutador-opcion')) {
+    boton.classList.toggle('activa', boton.dataset.tipo === estado.tipoFijo);
+  }
+  estado.categoriaIdFijo = null;   // las listas de gasto e ingreso son distintas
+  pintarCategoriasFijo();
+}
+
+function pintarCategoriasFijo() {
+  elementos.categoriasFijo.innerHTML = '';
+
+  for (const categoria of estado.categorias.filter((c) => c.tipo === estado.tipoFijo)) {
+    const boton = document.createElement('button');
+    boton.type = 'button';                  // si no, envía el formulario al tocarlo
+    boton.className = 'categoria';
+    boton.classList.toggle('elegida', categoria.id === estado.categoriaIdFijo);
+    boton.innerHTML = `<span>${categoria.icono}</span><span>${categoria.nombre}</span>`;
+    boton.addEventListener('click', () => {
+      estado.categoriaIdFijo = categoria.id;
+      pintarCategoriasFijo();
+    });
+    elementos.categoriasFijo.appendChild(boton);
+  }
+  actualizarBotonCrearFijo();
+}
+
+/**
+ * Enseña cuántos meses atrasados va a sacar el fijo que se está creando, ANTES
+ * de crearlo. Sin esto, poner "desde enero de 2020" en un alquiler —que es la
+ * respuesta sincera a la pregunta— soltaba ochenta pendientes de golpe sin
+ * ningún aviso previo.
+ */
+function actualizarAvisoAtraso() {
+  const mesInicio = estado.mesInicioFijo;
+  const aviso = elementos.avisoAtraso;
+
+  // El botón enseña el mes elegido; el estado guarda el "2026-08" de verdad.
+  elementos.fijoDesde.textContent = mesInicio ? nombreMes(mesInicio) : '—';
+
+  if (!mesInicio) { aviso.textContent = ''; aviso.classList.remove('muchos'); return; }
+
+  // Un recurrente de mentira, solo para contar las ocurrencias que saldrían.
+  const cuantos = ocurrenciasPendientes(
+    { mesInicio, periodicidad: elementos.fijoPeriodicidad.value, mesesResueltos: [] },
+    mesDeFecha(hoy())
+  );
+
+  if (cuantos.length === 0) {
+    aviso.textContent = 'Empieza más adelante: por ahora no te preguntará nada.';
+  } else if (cuantos.length === 1) {
+    aviso.textContent = `Te preguntará por 1 apunte: ${nombreMes(cuantos[0])}.`;
+  } else {
+    aviso.textContent = `Te preguntará por ${cuantos.length} apuntes atrasados, ` +
+      `de ${nombreMes(cuantos[0])} a ${nombreMes(cuantos[cuantos.length - 1])}.`;
+  }
+
+  // A partir de media docena ya no es un dato, es una advertencia.
+  aviso.classList.toggle('muchos', cuantos.length > 6);
+}
+
+/** El botón dice en todo momento qué falta, igual que el de guardar un movimiento. */
+function actualizarBotonCrearFijo() {
+  const nombre = elementos.fijoNombre.value.trim();
+  const centimos = aCentimos(elementos.fijoImporte.value);
+
+  const importeVacio = elementos.fijoImporte.value.trim() === '';
+
+  let falta = null;
+  if (!nombre)                      falta = 'Escribe el nombre';
+  // Vacío y mal escrito son cosas distintas: llamar "no válido" a un campo que
+  // ni has tocado parece un error tuyo cuando solo es que falta rellenarlo.
+  else if (importeVacio)            falta = 'Escribe el importe';
+  else if (centimos === null)       falta = 'El importe no es válido';
+  else if (centimos === 0)          falta = 'Escribe el importe';
+  else if (!estado.categoriaIdFijo) falta = 'Elige una categoría';
+
+  elementos.crearFijo.disabled = falta !== null;
+  elementos.crearFijo.textContent = falta ?? `Crear ${estado.tipoFijo} fijo`;
+}
+
+async function crearNuevoFijo(evento) {
+  evento.preventDefault();
+
+  const nombre = elementos.fijoNombre.value.trim();
+  const importe = aCentimos(elementos.fijoImporte.value);
+  if (!nombre || !importe || !estado.categoriaIdFijo) return;
+
+  await guardarRecurrente({
+    nombre,
+    tipo: estado.tipoFijo,
+    categoriaId: estado.categoriaIdFijo,
+    importe,
+    importeVariable: elementos.fijoVariable.checked,
+    periodicidad: elementos.fijoPeriodicidad.value,
+    dia: Math.min(31, Math.max(1, Number(elementos.fijoDia.value) || 1)),
+    mesInicio: estado.mesInicioFijo || estado.mes,
+    mesesResueltos: [],
+  });
+
+  estado.recurrentes = await obtenerRecurrentes();
+  cerrarNuevoFijo();
+  pintarFijos();
+  await refrescarPendientes();
+}
+
+// ====== Fijos pendientes ======
+
+/** Recalcula qué fijos han caído y siguen sin decidirse, y actualiza el aviso. */
+async function refrescarPendientes() {
+  estado.recurrentes = await obtenerRecurrentes();
+  const mesActual = mesDeFecha(hoy());
+
+  estado.pendientes = [];
+  for (const recurrente of estado.recurrentes) {
+    for (const mes of ocurrenciasPendientes(recurrente, mesActual)) {
+      estado.pendientes.push({ recurrente, mes });
+    }
+  }
+  // Lo más antiguo primero: se revisa en orden cronológico.
+  estado.pendientes.sort((a, b) => a.mes.localeCompare(b.mes));
+
+  pintarAvisoPendientes();
+}
+
+function pintarAvisoPendientes() {
+  const total = estado.pendientes.length;
+  elementos.avisoPendientes.hidden = total === 0;
+  if (total === 0) return;
+
+  elementos.avisoTitulo.textContent = total === 1
+    ? '1 apunte fijo pendiente'
+    : `${total} apuntes fijos pendientes`;
+
+  const meses = [...new Set(estado.pendientes.map((p) => p.mes))];
+  elementos.avisoDetalle.textContent = meses.length === 1
+    ? nombreMes(meses[0])
+    : `de ${nombreMes(meses[0])} a ${nombreMes(meses[meses.length - 1])}`;
+}
+
+function abrirPendientes() {
+  pintarPendientes();
+  elementos.hojaPendientes.hidden = false;
+  elementos.fondoPendientes.hidden = false;
+}
+
+function cerrarPendientes() {
+  elementos.hojaPendientes.hidden = true;
+  elementos.fondoPendientes.hidden = true;
+}
+
+function pintarPendientes() {
+  elementos.listaPendientes.innerHTML = '';
+
+  if (estado.pendientes.length === 0) {
+    elementos.listaPendientes.innerHTML = `
+      <div class="vacio"><strong>Todo al día</strong>No queda ningún fijo por apuntar.</div>`;
+    return;
+  }
+
+  for (const pendiente of estado.pendientes) {
+    elementos.listaPendientes.appendChild(crearFilaPendiente(pendiente));
+  }
+}
+
+function crearFilaPendiente({ recurrente, mes }) {
+  const categoria = estado.categorias.find((c) => c.id === recurrente.categoriaId);
+
+  const fila = document.createElement('div');
+  fila.className = 'fila-pendiente';
+  fila.innerHTML = `
+    <div class="pendiente-cabecera">
+      <span class="pendiente-icono">${categoria?.icono ?? '🔁'}</span>
+      <span class="pendiente-texto">
+        <span class="pendiente-nombre">${escapar(recurrente.nombre)}</span>
+        <span class="pendiente-cuando">${nombreMes(mes)}${
+          recurrente.importeVariable ? ' · revisa el importe' : ''}</span>
+      </span>
+    </div>
+    <div class="pendiente-acciones">
+      <input class="pendiente-importe" type="text" inputmode="decimal"
+             value="${formatearNumero(recurrente.importe)}" aria-label="Importe">
+      <button type="button" class="boton-saltar">Saltar</button>
+      <button type="button" class="boton-apuntar">Apuntar</button>
+    </div>`;
+
+  fila.querySelector('.boton-apuntar').addEventListener('click', async () => {
+    const centimos = aCentimos(fila.querySelector('.pendiente-importe').value);
+    if (centimos === null || centimos === 0) {
+      alert('Ese importe no vale. Escribe una cantidad como 42,50.');
+      return;
+    }
+    await guardarMovimiento({
+      fecha: fechaDelMes(mes, recurrente.dia),
+      importe: centimos,
+      tipo: recurrente.tipo,
+      categoriaId: recurrente.categoriaId,
+      nota: recurrente.nombre,
+    });
+    await resolverPendiente(recurrente, mes);
+  });
+
+  // Saltar también lo da por resuelto: el mes que no pagaste no debe volver a
+  // preguntarse cada vez que abres la app.
+  fila.querySelector('.boton-saltar').addEventListener('click', async () => {
+    await resolverPendiente(recurrente, mes);
+  });
+
+  return fila;
+}
+
+async function resolverPendiente(recurrente, mes) {
+  await marcarOcurrenciaResuelta(recurrente.id, mes);
+  await refrescarPendientes();
+  pintarPendientes();
+  await pintarMes();
+  if (estado.pendientes.length === 0) cerrarPendientes();
 }
 
 // ====== Hoja de alta ======
@@ -457,12 +838,14 @@ function conectarEventos() {
   });
 
   // --- Rejilla de meses ---
-  elementos.tituloMes.addEventListener('click', abrirMeses);
+  // Sin argumentos: si le pasáramos el evento del clic, iría como «opciones».
+  elementos.tituloMes.addEventListener('click', () => abrirMeses());
   $('cerrar-meses').addEventListener('click', cerrarMeses);
   elementos.fondoMeses.addEventListener('click', cerrarMeses);
   $('anio-anterior').addEventListener('click', () => desplazarAnio(-1));
   $('anio-siguiente').addEventListener('click', () => desplazarAnio(1));
-  $('ir-a-hoy').addEventListener('click', () => irAlMes(mesDeFecha(hoy())));
+  // «Hoy» avisa a quien haya abierto la rejilla, no siempre a la pantalla principal.
+  $('ir-a-hoy').addEventListener('click', () => alElegirMes(mesDeFecha(hoy())));
 
   $('cambiar-tema').addEventListener('click', alternarTema);
   $('abrir-alta').addEventListener('click', abrirHoja);
@@ -476,8 +859,47 @@ function conectarEventos() {
     });
   }
 
+  // --- Menú (el ≡ ya no abre categorías: abre el menú) ---
+  $('abrir-categorias').addEventListener('click', abrirMenu);
+  $('cerrar-menu').addEventListener('click', cerrarMenu);
+  elementos.fondoMenu.addEventListener('click', cerrarMenu);
+  $('menu-categorias').addEventListener('click', () => { cerrarMenu(); abrirCategorias('gasto'); });
+  $('menu-fijos').addEventListener('click', abrirFijos);
+
+  // --- Gastos fijos ---
+  $('cerrar-fijos').addEventListener('click', cerrarFijos);
+  elementos.fondoFijos.addEventListener('click', cerrarFijos);
+  $('abrir-nuevo-fijo').addEventListener('click', abrirNuevoFijo);
+  $('cancelar-fijo').addEventListener('click', cerrarNuevoFijo);
+  elementos.fondoNuevoFijo.addEventListener('click', cerrarNuevoFijo);
+  elementos.formularioFijo.addEventListener('submit', crearNuevoFijo);
+  elementos.fijoNombre.addEventListener('input', actualizarBotonCrearFijo);
+  elementos.fijoImporte.addEventListener('input', actualizarBotonCrearFijo);
+  // El aviso de meses atrasados depende de estos dos, y solo de estos dos.
+  elementos.fijoPeriodicidad.addEventListener('change', actualizarAvisoAtraso);
+  elementos.fijoDesde.addEventListener('click', () => abrirMeses({
+    mesResaltado: estado.mesInicioFijo,
+    porEncimaDeTodo: true,           // el alta de fijos ya está en el segundo piso
+    alElegir: (mes) => {
+      estado.mesInicioFijo = mes;
+      cerrarMeses();
+      actualizarAvisoAtraso();
+    },
+  }));
+
+  for (const boton of document.querySelectorAll('#conmutador-fijo .conmutador-opcion')) {
+    boton.addEventListener('click', () => {
+      estado.tipoFijo = boton.dataset.tipo;
+      actualizarTipoFijo();
+    });
+  }
+
+  // --- Pendientes ---
+  $('abrir-pendientes').addEventListener('click', abrirPendientes);
+  $('cerrar-pendientes').addEventListener('click', cerrarPendientes);
+  elementos.fondoPendientes.addEventListener('click', cerrarPendientes);
+
   // --- Pantalla de categorías ---
-  $('abrir-categorias').addEventListener('click', () => abrirCategorias('gasto'));
   $('cerrar-categorias').addEventListener('click', cerrarCategorias);
   elementos.fondoCategorias.addEventListener('click', cerrarCategorias);
 
@@ -517,11 +939,33 @@ function conectarEventos() {
       return;
     }
 
-    // La rejilla de meses se abre sola, nunca a la vez que el alta.
+    // La rejilla va antes que el alta de fijos: puede abrirse ENCIMA de ella
+    // para elegir el mes de inicio, y entonces manda la de arriba.
     if (!elementos.hojaMeses.hidden) {
       if (evento.key === 'Escape')     cerrarMeses();
       if (evento.key === 'ArrowLeft')  desplazarAnio(-1);
       if (evento.key === 'ArrowRight') desplazarAnio(1);
+      return;
+    }
+
+    // El alta de un fijo se abre por encima de la lista de fijos, y lleva campos
+    // de texto: si no cortamos aquí, el teclado numérico del alta robaría letras.
+    if (!elementos.hojaNuevoFijo.hidden) {
+      if (evento.key === 'Escape') cerrarNuevoFijo();
+      return;
+    }
+
+    // Las tres hojas de un solo nivel: se cierran con Escape y nada más.
+    if (!elementos.hojaPendientes.hidden) {
+      if (evento.key === 'Escape') cerrarPendientes();
+      return;
+    }
+    if (!elementos.hojaFijos.hidden) {
+      if (evento.key === 'Escape') cerrarFijos();
+      return;
+    }
+    if (!elementos.hojaMenu.hidden) {
+      if (evento.key === 'Escape') cerrarMenu();
       return;
     }
 
@@ -563,12 +1007,37 @@ async function iniciar() {
   estado.categorias = await sembrarCategoriasSiHaceFalta();
   conectarEventos();
   await pintarMes();
+  // Al final del arranque: si hay fijos que han caído, aquí aparece el aviso.
+  await refrescarPendientes();
 }
 
-// Registramos el service worker: es lo que permite abrir la app sin cobertura.
-// Va fuera de iniciar() a propósito — si algo fallara aquí, la app debe seguir
-// funcionando igual, solo que sin modo offline.
-if ('serviceWorker' in navigator) {
+// El service worker es lo que permite abrir la app sin cobertura. Va fuera de
+// iniciar() a propósito — si algo fallara aquí, la app debe seguir funcionando
+// igual, solo que sin modo offline.
+//
+// EN LOCAL NO SE REGISTRA, y además se desmonta si quedó de antes. Motivo: sirve
+// siempre desde su copia guardada, así que mientras desarrollas los cambios "no
+// se ven" por más que recargues, hasta subir VERSION en sw.js. Se pierde una
+// tarde buscando un fallo que no existe. El modo offline se prueba en el sitio
+// publicado, que es donde importa.
+const EN_LOCAL = ['localhost', '127.0.0.1', ''].includes(location.hostname);
+
+if (!('serviceWorker' in navigator)) {
+  // Nada que hacer: navegador sin soporte.
+} else if (EN_LOCAL) {
+  navigator.serviceWorker.getRegistrations()
+    .then((registros) => Promise.all(registros.map((r) => r.unregister())))
+    .then((desmontados) => {
+      if (desmontados.length) {
+        console.info('Service worker desmontado (estás en local). Recarga una vez más.');
+      }
+    })
+    .catch(() => {});
+  // Y le quitamos las copias guardadas, que si no seguiría sirviéndolas.
+  if (window.caches) {
+    caches.keys().then((nombres) => Promise.all(nombres.map((n) => caches.delete(n)))).catch(() => {});
+  }
+} else {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js')
       .catch((error) => console.warn('Modo offline no disponible:', error));

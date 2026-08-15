@@ -28,8 +28,8 @@ IndexedDB, **solo en el dispositivo**: no hay servidor, ni cuenta, ni nube.
 | 1 | Núcleo: alta de movimientos, resumen del mes, lista por días, categorías | ✅ Hecha |
 | 2 | Instalable: manifest, service worker, iconos, publicación en GitHub Pages | ✅ Hecha |
 | 2b | Repaso: rejilla de meses, confirmación al borrar, contraste en modo oscuro | ✅ Hecha |
-| 3 | **Recurrentes**: nómina, alquiler, suscripciones autogeneradas cada mes | ⬜ Siguiente |
-| 4 | Ver en qué se va el dinero: gráfico por categoría, evolución mensual | ⬜ |
+| 3 | **Recurrentes**: nómina, alquiler, suscripciones que se recuerdan solas | ✅ Hecha |
+| 4 | Ver en qué se va el dinero: gráfico por categoría, evolución mensual | ⬜ Siguiente |
 | 5 | Visión anual: 12 meses de un vistazo, ahorro acumulado, proyección | ⬜ |
 | 6 | Pulido: exportar/importar backup, buscador, edición de movimientos | ⬜ |
 
@@ -46,7 +46,39 @@ IndexedDB, **solo en el dispositivo**: no hay servidor, ni cuenta, ni nube.
 
 La edición de movimientos se valoró aquí y **se dejó a propósito para la fase 6**.
 
-### Lo siguiente: Fase 3 — Recurrentes
+### Cómo quedó la fase 3
+
+El `≡` abre un **menú** con «Gastos fijos» y «Categorías». Dentro de Gastos fijos
+se definen (nombre, importe, si el importe varía, cada cuánto, día y desde qué
+mes) y arriba se ve el **gasto fijo mensual**, con lo trimestral y lo anual ya
+repartido a mes para poder compararlo.
+
+Cuando un fijo cae, en la pantalla principal sale un aviso — *«3 apuntes fijos
+pendientes»* — que abre la lista para **apuntar** (con el importe editable) o
+**saltar** cada uno. Borrar un fijo no toca los movimientos que ya generó.
+
+**El campo se llama «Apuntarlo desde», no «Desde».** No es lo mismo *cuándo
+empezó este gasto en tu vida* que *desde qué mes quieres que la app te lo
+recuerde*, y la etiqueta corta invitaba a lo primero: poner el año real del
+alquiler soltaba ochenta pendientes de golpe. Debajo del campo hay un texto que
+se recalcula al vuelo — *«Te preguntará por 80 apuntes atrasados, de enero 2020
+a agosto 2026»* — y que se resalta en dorado a partir de siete. Se prefirió esto
+a poner un tope de meses: un límite invisible haría que la app ignorase en
+silencio la fecha que acabas de escribir.
+
+**Ese campo NO usa `<input type="month">`.** Se probó y falló en pruebas con el
+usuario: en el calendario nativo del navegador el año es una cabecera gris que
+no parece pulsable, y no se encuentra. Abre la **misma rejilla de meses de la
+cabecera**, donde el año va con flechas `‹ 2026 ›`. Una sola forma de elegir un
+mes en toda la app, y ya aprendida.
+
+> La rejilla admite `abrirMeses({mesResaltado, alElegir, porEncimaDeTodo})`. Sin
+> argumentos navega por la pantalla principal; con `alElegir` avisa a quien la
+> abrió. `porEncimaDeTodo` la sube al tercer piso de z-index (70/80), porque el
+> alta de fijos ya ocupa el segundo. Ojo al conectarla a un botón: hay que
+> llamarla como `() => abrirMeses()`, o el evento del clic entra como opciones.
+
+### Fase 3 — Recurrentes (referencia)
 
 Definir una vez los movimientos que se repiten (nómina, alquiler, seguros,
 suscripciones) y que se apunten solos cada mes. Sin esto hay que teclear la
@@ -57,6 +89,34 @@ a 2 en `js/db.js`** y añadir su creación dentro de `onupgradeneeded`. Es la
 primera migración del proyecto: el código existente no se toca, solo se añade.
 
 Pantalla objetivo: *"Gasto fijo mensual: X €"* — el dato que más sorprende.
+
+#### Decisiones de la fase 3 (tomadas el 15/08/2026)
+
+- **Se revisa, no se apunta solo.** Los fijos que tocan no entran directamente:
+  aparece un aviso («4 apuntes fijos pendientes») y se confirman uno a uno. Si
+  se apuntaran solos, una suscripción dada de baja seguiría sumando meses y el
+  presupuesto mentiría sin que se note. Se puede *saltar* una ocurrencia.
+- **Tres periodicidades:** mensual, trimestral y anual. La trimestral y la anual
+  se cuentan desde el `mesInicio` del fijo, que hace de ancla.
+- **El importe puede ser fijo o variable.** El alquiler son 800 € siempre; la luz
+  ronda los 60 € pero se teclea cada vez. El fijo variable lleva su importe como
+  estimación y lo pide al confirmar.
+- **El ≡ pasa a ser un menú** («Categorías» y «Gastos fijos»). Motivo medido: con
+  «septiembre 2026» en la cabecera quedan 9 px libres y un botón necesita 38, así
+  que un cuarto icono no cabe. El menú además deja sitio para las fases 5 y 6.
+
+#### Cómo se sabe qué está pendiente
+
+Cada fijo guarda **`mesesResueltos`**, la lista de meses suyos ya decididos. Los
+pendientes son las ocurrencias que le tocan desde su `mesInicio` hasta el mes
+actual y no están en esa lista. Al apuntar *o* al saltar se añade ese mes, así
+que nada se pregunta dos veces — y si borras a mano un movimiento generado, no
+vuelve a aparecer.
+
+> Se probó primero con un único campo `ultimoMesRevisado` (un "hasta aquí"), y
+> **se descartó**: con tres meses atrasados, resolver el último daba por
+> resueltos los dos anteriores y desaparecían sin preguntar. La lista hace que
+> el orden en que los resuelves dé igual.
 
 ---
 
@@ -107,3 +167,17 @@ GitHub Pages se actualiza solo en 1-3 minutos.
 > `VERSION` en `sw.js`.** Si no, los móviles que ya tengan la app instalada
 > seguirán sirviendo la copia guardada y parecerá que el cambio no funciona.
 > Es el error más común con las PWA.
+
+### En local el service worker no se registra
+
+`js/app.js` **no registra el service worker en `localhost`**, y desmonta el que
+hubiera quedado de antes junto con sus cachés. Sin esto, mientras desarrollas el
+navegador sigue sirviendo su copia guardada y los cambios "no se ven" por mucho
+que recargues, hasta que subes `VERSION`. Pasó de verdad: un campo ya cambiado en
+disco seguía saliendo con la versión vieja en pantalla.
+
+Si alguna vez vuelves a ver una pantalla que no se corresponde con el código,
+**recarga forzando con `Ctrl + Shift + R`** una sola vez: eso salta el service
+worker, carga el código nuevo y el propio código ya lo desmonta para siempre.
+
+El modo offline se prueba en el sitio publicado, que es donde importa.

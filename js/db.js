@@ -7,11 +7,14 @@
 import { CATEGORIAS_POR_DEFECTO, mesDeFecha } from './datos.js';
 
 const NOMBRE_DB = 'presupuesto';
-const VERSION_DB = 1;
+// v1 → v2 (fase 3): se añade el almacén `recurrentes`. Los almacenes que ya
+// existían no se tocan, así que los datos de quien venga de la v1 se conservan.
+const VERSION_DB = 2;
 
 // Los "almacenes" son como tablas.
 const MOVIMIENTOS = 'movimientos';
 const CATEGORIAS = 'categorias';
+const RECURRENTES = 'recurrentes';
 
 let dbPromesa = null;
 
@@ -48,6 +51,13 @@ export function abrirDB() {
 
       if (!db.objectStoreNames.contains(CATEGORIAS)) {
         db.createObjectStore(CATEGORIAS, { keyPath: 'id' });
+      }
+
+      // Añadido en la v2. Cada `if` comprueba antes si el almacén ya existe, así
+      // que este bloque se ejecuta tanto si vienes de la v1 como si instalas de
+      // cero, y en ningún caso destruye lo que ya había.
+      if (!db.objectStoreNames.contains(RECURRENTES)) {
+        db.createObjectStore(RECURRENTES, { keyPath: 'id', autoIncrement: true });
       }
     };
 
@@ -156,4 +166,46 @@ export async function mesesConMovimientos() {
 /** Todos los movimientos, sin filtrar. Lo usaremos para la vista anual y el backup. */
 export async function todosLosMovimientos() {
   return conAlmacen(MOVIMIENTOS, 'readonly', (almacen) => promesa(almacen.getAll()));
+}
+
+// --- Recurrentes (gastos e ingresos fijos) ---
+//
+// Un recurrente NO es un movimiento: es la *plantilla* de un movimiento que se
+// repite. Los movimientos de verdad se crean al confirmarlo desde la pantalla
+// de pendientes. Forma de un recurrente:
+//
+//   { id, nombre, tipo, categoriaId, importe, importeVariable, dia,
+//     periodicidad: 'mensual'|'trimestral'|'anual',
+//     mesInicio: '2026-08',            // ancla: desde aquí se cuentan las repeticiones
+//     mesesResueltos: ['2026-08', …]   // los que ya se apuntaron o se saltaron
+//   }
+
+export async function obtenerRecurrentes() {
+  return conAlmacen(RECURRENTES, 'readonly', (almacen) => promesa(almacen.getAll()));
+}
+
+/** Crea o actualiza un fijo. Sin `id`, IndexedDB le asigna uno nuevo. */
+export async function guardarRecurrente(recurrente) {
+  return conAlmacen(RECURRENTES, 'readwrite', (almacen) => promesa(almacen.put(recurrente)));
+}
+
+export async function borrarRecurrente(id) {
+  return conAlmacen(RECURRENTES, 'readwrite', (almacen) => promesa(almacen.delete(id)));
+}
+
+/**
+ * Da por resuelta UNA ocurrencia (un fijo en un mes concreto).
+ * Se llama tanto al apuntarla como al saltarla: en los dos casos ya está
+ * decidida y no debe volver a aparecer. Se guarda mes a mes, y no como un
+ * "hasta aquí", para que resolverlos en cualquier orden no se lleve por delante
+ * los meses anteriores que siguen pendientes.
+ */
+export async function marcarOcurrenciaResuelta(id, mes) {
+  return conAlmacen(RECURRENTES, 'readwrite', async (almacen) => {
+    const recurrente = await promesa(almacen.get(id));
+    if (!recurrente) return;                       // lo han borrado mientras tanto
+    recurrente.mesesResueltos = recurrente.mesesResueltos ?? [];
+    if (!recurrente.mesesResueltos.includes(mes)) recurrente.mesesResueltos.push(mes);
+    return promesa(almacen.put(recurrente));
+  });
 }

@@ -50,6 +50,16 @@
     </div>
   </header>
 
+  <!-- Aviso de fijos pendientes. Va FUERA de #lista porque la lista se vacía y
+       se repinta entera con cada cambio de mes. -->
+  <div class="aviso-pendientes" id="aviso-pendientes" hidden>
+    <div class="aviso-texto">
+      <strong id="aviso-titulo">—</strong>
+      <span id="aviso-detalle">—</span>
+    </div>
+    <button class="boton-revisar" id="abrir-pendientes">Revisar</button>
+  </div>
+
   <main id="lista" class="lista"></main>
 
   <div class="barra-inferior">
@@ -118,6 +128,146 @@
     <div class="rejilla-meses" id="rejilla-meses"></div>
 
     <p class="pie-meses">El punto dorado marca los meses con movimientos apuntados.</p>
+  </section>
+
+  <!-- ====== Menú (el botón ≡) ====== -->
+  <!-- En la cabecera no cabe un cuarto icono: con «septiembre 2026» quedan 9 px
+       libres y un botón necesita 38. Así que el ≡ abre este menú. -->
+  <div class="fondo-oscuro" id="fondo-menu" hidden></div>
+
+  <section class="hoja" id="hoja-menu" hidden aria-label="Menú">
+    <div class="hoja-cabecera">
+      <button class="boton-texto" id="cerrar-menu">Cerrar</button>
+      <strong class="titulo-hoja">Ajustes</strong>
+      <span class="hueco"></span>
+    </div>
+
+    <div class="lista-menu">
+      <button class="opcion-menu" id="menu-fijos">
+        <span class="opcion-menu-icono">🔁</span>
+        <span class="opcion-menu-texto">
+          Gastos fijos
+          <small>Nómina, alquiler, suscripciones</small>
+        </span>
+        <span class="opcion-menu-flecha">›</span>
+      </button>
+      <button class="opcion-menu" id="menu-categorias">
+        <span class="opcion-menu-icono">🏷️</span>
+        <span class="opcion-menu-texto">
+          Categorías
+          <small>Crear y borrar categorías</small>
+        </span>
+        <span class="opcion-menu-flecha">›</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ====== Hoja de gastos fijos ====== -->
+  <div class="fondo-oscuro" id="fondo-fijos" hidden></div>
+
+  <section class="hoja" id="hoja-fijos" hidden aria-label="Gastos fijos">
+    <div class="hoja-cabecera">
+      <button class="boton-texto" id="cerrar-fijos">Cerrar</button>
+      <strong class="titulo-hoja">Gastos fijos</strong>
+      <span class="hueco"></span>
+    </div>
+
+    <!-- El dato que más sorprende: cuánto se va cada mes pase lo que pase. -->
+    <div class="resumen-fijos">
+      <span class="resumen-etiqueta-clara">Gasto fijo mensual</span>
+      <strong class="resumen-fijos-cifra" id="gasto-fijo-mensual">—</strong>
+      <span class="resumen-fijos-nota" id="gasto-fijo-nota"></span>
+    </div>
+
+    <div class="lista-fijos" id="lista-fijos"></div>
+
+    <button class="boton-guardar" id="abrir-nuevo-fijo">Nuevo gasto fijo</button>
+  </section>
+
+  <!-- ====== Alta de un gasto fijo ====== -->
+  <!-- Va por encima de la lista de fijos, igual que categorías sobre el alta. -->
+  <div class="fondo-oscuro fondo-encima" id="fondo-nuevo-fijo" hidden></div>
+
+  <section class="hoja hoja-encima" id="hoja-nuevo-fijo" hidden aria-label="Nuevo gasto fijo">
+    <div class="hoja-cabecera">
+      <button class="boton-texto" id="cancelar-fijo">Cancelar</button>
+      <div class="conmutador" id="conmutador-fijo">
+        <button class="conmutador-opcion activa" data-tipo="gasto">Gasto</button>
+        <button class="conmutador-opcion" data-tipo="ingreso">Ingreso</button>
+      </div>
+      <span class="hueco"></span>
+    </div>
+
+    <form class="formulario-fijo" id="formulario-fijo">
+      <label class="campo">
+        <span class="campo-etiqueta">Nombre</span>
+        <input class="entrada-nota" id="fijo-nombre" type="text" maxlength="30"
+               placeholder="Alquiler, Netflix, Nómina…" autocomplete="off" required>
+      </label>
+
+      <label class="campo">
+        <span class="campo-etiqueta">Importe</span>
+        <div class="fila-importe-fijo">
+          <input class="entrada-nota entrada-importe" id="fijo-importe" type="text"
+                 inputmode="decimal" placeholder="0,00" autocomplete="off" required>
+          <span class="sufijo-euro">€</span>
+        </div>
+      </label>
+
+      <label class="casilla">
+        <input type="checkbox" id="fijo-variable">
+        <span>El importe cambia — pregúntamelo cada vez<small>Para la luz o el gas. El importe de arriba se usará como estimación.</small></span>
+      </label>
+
+      <div class="fila-dos">
+        <label class="campo">
+          <span class="campo-etiqueta">Cada</span>
+          <select class="entrada-nota" id="fijo-periodicidad">
+            <option value="mensual">Mes</option>
+            <option value="trimestral">3 meses</option>
+            <option value="anual">Año</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span class="campo-etiqueta">Día</span>
+          <input class="entrada-nota" id="fijo-dia" type="number" min="1" max="31" value="1" required>
+        </label>
+      </div>
+
+      <!-- «Apuntarlo desde», no «Desde» a secas: la pregunta no es cuándo empezó
+           este gasto en tu vida, sino desde qué mes quieres que la app te lo
+           recuerde. El aviso de debajo enseña la consecuencia antes de crearlo. -->
+      <!-- Abre la MISMA rejilla de meses de la cabecera, en vez del calendario
+           nativo del navegador: ahí el año va en una cabecera gris que no parece
+           tocable, y se queda sin encontrar. -->
+      <div class="campo">
+        <span class="campo-etiqueta">Apuntarlo desde</span>
+        <button type="button" class="entrada-nota entrada-boton" id="fijo-desde">—</button>
+        <small class="aviso-atraso" id="aviso-atraso"></small>
+      </div>
+
+      <span class="campo-etiqueta">Categoría</span>
+      <div class="categorias" id="categorias-fijo"></div>
+
+      <button class="boton-guardar" type="submit" id="crear-fijo" disabled>Crear gasto fijo</button>
+    </form>
+  </section>
+
+  <!-- ====== Revisión de fijos pendientes ====== -->
+  <div class="fondo-oscuro" id="fondo-pendientes" hidden></div>
+
+  <section class="hoja" id="hoja-pendientes" hidden aria-label="Fijos pendientes">
+    <div class="hoja-cabecera">
+      <button class="boton-texto" id="cerrar-pendientes">Cerrar</button>
+      <strong class="titulo-hoja">Pendientes</strong>
+      <span class="hueco"></span>
+    </div>
+
+    <p class="explicacion">
+      Estos fijos tocaban y aún no se han apuntado. Revisa el importe y decide.
+    </p>
+
+    <div class="lista-pendientes" id="lista-pendientes"></div>
   </section>
 
   <!-- ====== Hoja de categorías ====== -->

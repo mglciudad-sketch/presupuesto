@@ -81,6 +81,76 @@ export function desplazarMes(mes, meses) {
   return `${nuevoAnio}-${String(nuevoMes).padStart(2, '0')}`;
 }
 
+// --- Gastos e ingresos fijos (recurrentes) ---
+// Todo lo de aquí abajo son funciones puras: mismos datos de entrada, mismo
+// resultado, sin tocar la base ni la pantalla. Así se pueden comprobar sueltas.
+
+export const PERIODICIDADES = {
+  mensual:    { nombre: 'Cada mes',     meses: 1  },
+  trimestral: { nombre: 'Cada 3 meses', meses: 3  },
+  anual:      { nombre: 'Cada año',     meses: 12 },
+};
+
+/** Cuántos meses hay de "2026-08" a "2027-02" → 6 */
+export function distanciaMeses(desde, hasta) {
+  const [a1, m1] = desde.split('-').map(Number);
+  const [a2, m2] = hasta.split('-').map(Number);
+  return (a2 * 12 + m2) - (a1 * 12 + m1);
+}
+
+/**
+ * ¿A este fijo le toca caer en este mes?
+ * El `mesInicio` hace de ancla: un trimestral que empieza en enero cae en enero,
+ * abril, julio y octubre. Nunca antes de su mes de inicio.
+ */
+export function tocaEnMes(recurrente, mes) {
+  if (mes < recurrente.mesInicio) return false;
+  const paso = PERIODICIDADES[recurrente.periodicidad].meses;
+  return distanciaMeses(recurrente.mesInicio, mes) % paso === 0;
+}
+
+/**
+ * Los meses en los que este fijo ha caído y todavía no se han resuelto, hasta
+ * `hastaMes` incluido. Devuelve [] si está todo al día.
+ *
+ * Se lleva la cuenta con una LISTA de meses resueltos, no con un "último mes
+ * revisado". Con un único mes tope, resolver marzo teniendo enero y febrero
+ * atrasados los daría por resueltos también, y desaparecerían sin preguntar.
+ * Con la lista, cada mes se resuelve por su cuenta y el orden da igual.
+ *
+ * Empieza en el mes de inicio, así que dar de alta un fijo con fecha antigua
+ * saca de golpe todos sus meses atrasados: es justo lo que se quiere para poder
+ * rellenar el histórico.
+ */
+export function ocurrenciasPendientes(recurrente, hastaMes) {
+  const resueltos = recurrente.mesesResueltos ?? [];
+  const pendientes = [];
+  let mes = recurrente.mesInicio;
+
+  while (mes <= hastaMes) {
+    if (tocaEnMes(recurrente, mes) && !resueltos.includes(mes)) pendientes.push(mes);
+    mes = desplazarMes(mes, 1);
+  }
+  return pendientes;
+}
+
+/** "800,50" o "800.5" → 80050 céntimos. `null` si no es un importe válido. */
+export function aCentimos(texto) {
+  const limpio = String(texto).trim().replace(/\s/g, '').replace(',', '.');
+  if (limpio === '' || !/^\d*\.?\d*$/.test(limpio)) return null;
+  const numero = Number(limpio);
+  if (!Number.isFinite(numero) || numero < 0) return null;
+  return Math.round(numero * 100);
+}
+
+/** "2026-08" + día 5 → "2026-08-05". Si el día no existe (31 en febrero), cae en el último del mes. */
+export function fechaDelMes(mes, dia) {
+  const [anio, m] = mes.split('-').map(Number);
+  const ultimoDia = new Date(anio, m, 0).getDate();   // día 0 del mes siguiente = último de este
+  const diaReal = Math.min(dia, ultimoDia);
+  return `${mes}-${String(diaReal).padStart(2, '0')}`;
+}
+
 /** "2026-08-15" → "sábado, 15" (para las cabeceras de día de la lista) */
 export function etiquetaDia(textoFecha) {
   const [a, m, d] = textoFecha.split('-').map(Number);

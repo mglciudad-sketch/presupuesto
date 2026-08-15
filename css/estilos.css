@@ -314,6 +314,10 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 
 .fondo-encima { z-index: 50; }
 .hoja-encima  { z-index: 60; }
+/* Un tercer piso: la rejilla de meses cuando se abre desde el alta de un fijo,
+   que ya vive en el segundo. */
+.fondo-cima { z-index: 70; }
+.hoja-cima  { z-index: 80; }
 
 .hoja-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hueco { width: 62px; }
@@ -530,6 +534,237 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 #ir-a-hoy { text-align: right; }
 
 .selector-fecha { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+
+/* ====== Aviso de fijos pendientes ====== */
+/* Tratado como el callout de aviso del sistema: filete dorado a la izquierda. */
+.aviso-pendientes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 16px 0;
+  padding: 11px 13px;
+  background: var(--color-accent-soft);
+  border-left: 3px solid var(--color-accent);
+}
+.aviso-pendientes[hidden] { display: none; }
+
+.aviso-texto { flex: 1; min-width: 0; }
+.aviso-texto strong { display: block; font-size: 13.5px; font-weight: 600; }
+/* El gris apagado del sistema (--color-muted) NO vale aquí: sobre el fondo del
+   callout da 3,67:1 en oscuro y 4,64 en claro, por debajo o al filo del mínimo.
+   La jerarquía la marcan el tamaño y el grosor, que no dependen del contraste. */
+.aviso-texto span   { font-size: 11.5px; color: var(--color-on-surface); }
+
+.boton-revisar {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radio);
+}
+:root[data-theme="dark"] .boton-revisar {
+  background: var(--color-accent); border-color: var(--color-accent); color: #0F1F3D;
+}
+
+/* ====== Menú ====== */
+.titulo-hoja { font-size: 14px; font-weight: 600; }
+
+.explicacion {
+  font-size: 12px;
+  color: var(--color-muted);
+  border-left: 2px solid var(--color-border);
+  padding-left: 9px;
+}
+
+.lista-menu { display: flex; flex-direction: column; }
+
+.opcion-menu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 4px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+}
+.opcion-menu:first-child { border-top: 1px solid var(--color-primary); }
+.opcion-menu:active { background: var(--color-primary-pale); }
+
+.opcion-menu-icono { font-size: 20px; width: 28px; text-align: center; flex-shrink: 0; }
+.opcion-menu-texto { flex: 1; font-size: 14.5px; font-weight: 500; }
+.opcion-menu-texto small {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+.opcion-menu-flecha { font-size: 18px; color: var(--color-texto-suave); flex-shrink: 0; }
+
+/* ====== Gastos fijos ====== */
+/* El total mensual en marino, como los bloques de cifra clave de tus informes. */
+.resumen-fijos {
+  padding: 11px 13px;
+  background: var(--color-primary);
+  border-left: 3px solid var(--color-accent);
+}
+:root[data-theme="dark"] .resumen-fijos { background: var(--color-surface-alt); }
+
+.resumen-etiqueta-clara {
+  display: block;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #A0A8B8;
+}
+.resumen-fijos-cifra {
+  display: block;
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+.resumen-fijos-nota { font-size: 11px; color: #A0A8B8; }
+
+.lista-fijos {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  max-height: 42dvh;
+  border-top: 1px solid var(--color-primary);
+}
+
+.fila-fijo {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+.fila-fijo:nth-child(even) { background: var(--color-surface-alt); }
+.fila-fijo-icono { font-size: 18px; width: 26px; text-align: center; flex-shrink: 0; }
+.fila-fijo-texto { flex: 1; min-width: 0; }
+.fila-fijo-nombre { display: block; font-size: 14px; font-weight: 500; }
+.fila-fijo-detalle { display: block; font-size: 11.5px; color: var(--color-muted); }
+.fila-fijo-importe {
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ====== Formulario de gasto fijo ====== */
+.formulario-fijo { display: flex; flex-direction: column; gap: 10px; }
+
+.campo { display: flex; flex-direction: column; gap: 4px; }
+.campo-etiqueta {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+.fila-dos { display: flex; gap: 9px; }
+.fila-dos .campo { flex: 1; }
+
+/* Un botón que aparenta ser un campo del formulario: mismo marco y mismo alto
+   que los demás, pero con el ▾ dorado de la rejilla de meses. */
+.entrada-boton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  text-transform: capitalize;
+}
+.entrada-boton::after { content: '▾'; font-size: 12px; color: var(--color-accent); }
+.entrada-boton:active { background: var(--color-primary-pale); }
+
+/* Cuántos meses atrasados va a sacar el fijo que estás creando. Normal es
+   informativo; cuando son muchos se pone en dorado para que frenes y lo mires. */
+.aviso-atraso { font-size: 11.5px; color: var(--color-on-surface); }
+.aviso-atraso.muchos {
+  font-weight: 600;
+  padding: 5px 8px;
+  background: var(--color-accent-soft);
+  border-left: 2px solid var(--color-accent);
+}
+
+.fila-importe-fijo { display: flex; align-items: center; gap: 7px; }
+.entrada-importe {
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+}
+.sufijo-euro { font-size: 16px; color: var(--color-muted); }
+
+.casilla { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; }
+.casilla input { width: 19px; height: 19px; margin-top: 1px; flex-shrink: 0; accent-color: var(--color-accent); }
+.casilla small { display: block; font-size: 11px; color: var(--color-muted); }
+
+/* En iOS, un select con la fuente por debajo de 16px hace que la pantalla dé un
+   salto de zoom al tocarlo. Mismo motivo para los input de texto del formulario. */
+#fijo-periodicidad, #fijo-dia, #fijo-desde, #fijo-nombre, #fijo-importe { font-size: 16px; }
+
+/* ====== Pendientes ====== */
+.lista-pendientes {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  overflow-y: auto;
+  max-height: 62dvh;
+}
+
+.fila-pendiente {
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radio);
+}
+
+.pendiente-cabecera { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.pendiente-icono { font-size: 19px; flex-shrink: 0; }
+.pendiente-texto { flex: 1; min-width: 0; }
+.pendiente-nombre { display: block; font-size: 14px; font-weight: 500; }
+.pendiente-cuando { display: block; font-size: 11.5px; color: var(--color-muted); text-transform: capitalize; }
+
+.pendiente-acciones { display: flex; align-items: center; gap: 7px; }
+.pendiente-importe {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  color: var(--color-on-surface);
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary-medium);
+  border-radius: var(--radio);
+}
+.pendiente-importe:focus { outline: none; border-color: var(--color-accent); }
+
+.boton-saltar, .boton-apuntar {
+  flex-shrink: 0;
+  padding: 9px 13px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: var(--radio);
+  border: 1px solid var(--color-border);
+}
+.boton-saltar { color: var(--color-texto-suave); }
+.boton-saltar:active { background: var(--color-surface-alt); }
+.boton-apuntar { background: var(--color-primary); border-color: var(--color-primary); color: #FFFFFF; }
+:root[data-theme="dark"] .boton-apuntar {
+  background: var(--color-accent); border-color: var(--color-accent); color: #0F1F3D;
+}
 
 /* En ordenador, ancho de lectura contenido. */
 @media (min-width: 640px) {
