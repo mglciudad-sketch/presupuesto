@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <!-- viewport-fit=cover: deja que la app llegue hasta los bordes del iPhone,
+       incluida la zona de la muesca y la barra inferior. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Presupuesto">
+  <meta name="theme-color" content="#0F1F3D">
+  <title>Presupuesto</title>
+  <link rel="manifest" href="manifest.json">
+  <!-- iOS ignora los iconos del manifest: necesita este suyo aparte. -->
+  <link rel="apple-touch-icon" href="iconos/icono-180.png">
+  <link rel="icon" href="iconos/icono-192.png">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+  <!-- ====== Pantalla principal ====== -->
+  <header class="cabecera">
+    <p class="etiqueta-marca">Presupuesto · Miguel Ciudad</p>
+
+    <div class="selector-mes">
+      <button class="boton-icono" id="mes-anterior" aria-label="Mes anterior">‹</button>
+      <h1 id="titulo-mes">—</h1>
+      <div class="acciones-cabecera">
+        <button class="boton-icono" id="mes-siguiente" aria-label="Mes siguiente">›</button>
+        <button class="boton-icono tema" id="cambiar-tema" aria-label="Cambiar modo">◐</button>
+        <button class="boton-icono" id="abrir-categorias" aria-label="Categorías">≡</button>
+      </div>
+    </div>
+
+    <div class="resumen">
+      <div class="resumen-bloque">
+        <span class="resumen-etiqueta">Ingresos</span>
+        <strong class="resumen-valor" id="total-ingresos">—</strong>
+      </div>
+      <div class="resumen-bloque">
+        <span class="resumen-etiqueta">Gastos</span>
+        <strong class="resumen-valor" id="total-gastos">—</strong>
+      </div>
+      <div class="resumen-bloque">
+        <span class="resumen-etiqueta">Saldo</span>
+        <strong class="resumen-valor" id="total-saldo">—</strong>
+      </div>
+    </div>
+  </header>
+
+  <main id="lista" class="lista"></main>
+
+  <div class="barra-inferior">
+    <button class="boton-anadir" id="abrir-alta">Nuevo apunte</button>
+  </div>
+
+  <!-- ====== Hoja para añadir un movimiento ====== -->
+  <!-- Está siempre en el HTML pero oculta; se muestra deslizándose desde abajo. -->
+  <div class="fondo-oscuro" id="fondo-oscuro" hidden></div>
+
+  <section class="hoja" id="hoja-alta" hidden aria-label="Nuevo movimiento">
+    <div class="hoja-cabecera">
+      <button class="boton-texto" id="cancelar-alta">Cancelar</button>
+      <div class="conmutador">
+        <button class="conmutador-opcion activa" data-tipo="gasto">Gasto</button>
+        <button class="conmutador-opcion" data-tipo="ingreso">Ingreso</button>
+      </div>
+      <button class="boton-texto" id="cambiar-fecha">Hoy</button>
+    </div>
+
+    <output class="importe" id="importe">0,00 €</output>
+
+    <input class="entrada-nota" id="nota" type="text" placeholder="Nota (opcional)"
+           maxlength="60" autocomplete="off">
+
+    <div class="categorias" id="categorias"></div>
+
+    <!-- Teclado propio: el teclado de iOS tapa media pantalla y da saltos.
+         Con uno nuestro, meter un gasto son tres toques y no se mueve nada. -->
+    <div class="teclado" id="teclado">
+      <button data-tecla="1">1</button>
+      <button data-tecla="2">2</button>
+      <button data-tecla="3">3</button>
+      <button data-tecla="4">4</button>
+      <button data-tecla="5">5</button>
+      <button data-tecla="6">6</button>
+      <button data-tecla="7">7</button>
+      <button data-tecla="8">8</button>
+      <button data-tecla="9">9</button>
+      <button data-tecla="C" class="tecla-suave">C</button>
+      <button data-tecla="0">0</button>
+      <button data-tecla="borrar" class="tecla-suave">⌫</button>
+    </div>
+
+    <button class="boton-guardar" id="guardar" disabled>Guardar</button>
+
+    <!-- Selector de fecha nativo, oculto hasta que pulsas "Hoy" -->
+    <input type="date" id="selector-fecha" class="selector-fecha">
+  </section>
+
+  <!-- ====== Hoja de categorías ====== -->
+  <!-- Se abre por encima de la de alta (por eso tiene z-index mayor), para poder
+       crear una categoría en mitad de un apunte sin perder lo que llevabas escrito. -->
+  <div class="fondo-oscuro fondo-encima" id="fondo-categorias" hidden></div>
+
+  <section class="hoja hoja-encima" id="hoja-categorias" hidden aria-label="Categorías">
+    <div class="hoja-cabecera">
+      <button class="boton-texto" id="cerrar-categorias">Cerrar</button>
+      <div class="conmutador" id="conmutador-categorias">
+        <button class="conmutador-opcion activa" data-tipo="gasto">Gasto</button>
+        <button class="conmutador-opcion" data-tipo="ingreso">Ingreso</button>
+      </div>
+      <span class="hueco"></span>
+    </div>
+
+    <div class="lista-categorias" id="lista-categorias"></div>
+
+    <form class="formulario-categoria" id="formulario-categoria">
+      <div class="fila-emojis" id="fila-emojis"></div>
+      <div class="fila-nueva">
+        <input id="nuevo-icono" class="entrada-icono" type="text" maxlength="2"
+               value="🏷️" aria-label="Icono">
+        <input id="nuevo-nombre" class="entrada-nota" type="text" maxlength="20"
+               placeholder="Nombre de la nueva categoría" autocomplete="off">
+      </div>
+      <button class="boton-guardar" type="submit" id="crear-categoria" disabled>Crear categoría</button>
+    </form>
+  </section>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

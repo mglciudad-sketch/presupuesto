@@ -1,0 +1,459 @@
+/* ============================================================
+   Presupuesto — Sistema de diseño Miguel Ciudad
+   Marino #0F1F3D · Azul medio #2E4A7D · Dorado #D4AF37 · Blanco
+   IBM Plex Sans (texto) + IBM Plex Mono (todas las cifras)
+   Sobrio y editorial: sin sombras, sin gradientes, esquinas mínimas.
+   ============================================================ */
+
+/* Las fuentes viven en el propio proyecto (css/fuentes.css → fonts/), no en Google:
+   así la app funciona igual sin cobertura. */
+@import url('fuentes.css');
+
+/* ---- Modo claro (por defecto, como manda el sistema) ---- */
+:root {
+  --color-primary:        #0F1F3D;  /* marino: cabeceras, texto, marcos */
+  --color-primary-medium: #2E4A7D;  /* azul medio: bordes, secundarios */
+  --color-primary-pale:   #D6E0F0;  /* azul muy claro: fondos suaves */
+  --color-accent:         #D4AF37;  /* dorado: acentos y líneas clave */
+  --color-accent-soft:    #F8EFD4;  /* dorado pálido: única excepción como fondo */
+  --color-surface:        #FFFFFF;
+  --color-on-surface:     #0F1F3D;
+  --color-muted:          #6B6B6B;
+  --color-surface-alt:    #F2F2F2;
+  --color-border:         #E7E7E7;
+
+  /* Extensión al sistema: no había tokens para signo, y una app de presupuesto
+     los necesita. TODO número negativo va en rojo, sin excepciones. */
+  --color-positivo:       #1E6B4F;
+  --color-negativo:       #C62828;
+  /* La cabecera es siempre marino, en modo claro y en oscuro. Sobre ese fondo,
+     un rojo oscuro no se lee: necesita su propia versión más clara. */
+  --color-negativo-alto:  #FF8A8A;
+
+  --radio: 3px;             /* esquinas mínimas: el sistema es editorial */
+  --seguro-arriba: env(safe-area-inset-top, 0px);
+  --seguro-abajo:  env(safe-area-inset-bottom, 0px);
+}
+
+/* ---- Variante oscura "terminal financiero" ---- */
+:root[data-theme="dark"] {
+  --color-surface:        #0F1F3D;
+  --color-surface-alt:    #16294F;
+  --color-on-surface:     #FFFFFF;
+  --color-primary:        #16294F;
+  --color-primary-pale:   #16294F;
+  --color-muted:          #A0A8B8;
+  --color-border:         #2E4A7D;
+  --color-accent-soft:    #2E4A7D;
+  --color-positivo:       #5FBF95;
+  --color-negativo:       #FF8A8A;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'IBM Plex Sans', Arial, Helvetica, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  min-height: 100dvh;
+  padding-bottom: calc(96px + var(--seguro-abajo));
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: contain;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+
+/* Todas las cifras van en monoespaciada con números tabulares: así las columnas
+   de euros quedan alineadas aunque cambien los importes. */
+.cifra {
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ====== Cabecera ====== */
+.cabecera {
+  background: #0F1F3D;                        /* marino fijo en ambos modos */
+  color: #FFFFFF;
+  padding: calc(10px + var(--seguro-arriba)) 16px 0;
+  border-bottom: 2px solid var(--color-accent);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+/* Etiqueta dorada en versalitas, igual que el "INFORME DE ANÁLISIS" de tus informes. */
+.etiqueta-marca {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  margin-bottom: 2px;
+}
+
+.selector-mes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+
+.selector-mes h1 {
+  font-size: 19px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.acciones-cabecera { display: flex; align-items: center; gap: 2px; }
+
+.boton-icono {
+  width: 38px; height: 38px;
+  font-size: 20px;
+  line-height: 1;
+  color: #FFFFFF;
+  border-radius: var(--radio);
+}
+.boton-icono:active { background: #2E4A7D; }
+.boton-icono.tema { font-size: 15px; color: var(--color-accent); }
+
+/* Resumen: tres columnas separadas por filetes azules, estilo tabla financiera. */
+.resumen {
+  display: flex;
+  border-top: 1px solid #2E4A7D;
+  margin: 0 -16px;
+}
+
+.resumen-bloque {
+  flex: 1;
+  padding: 9px 16px 11px;
+  border-right: 1px solid #2E4A7D;
+}
+.resumen-bloque:last-child { border-right: none; }
+
+.resumen-etiqueta {
+  display: block;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #A0A8B8;
+  margin-bottom: 3px;
+}
+
+.resumen-valor {
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 500;
+  color: #FFFFFF;
+}
+/* El saldo es el dato principal del mes: va en dorado, el acento del sistema.
+   Pero si es negativo manda el rojo: es la información más importante. */
+#total-saldo { color: var(--color-accent); font-weight: 600; }
+#total-saldo.negativo { color: var(--color-negativo-alto); }
+
+/* El total de gastos representa dinero que sale: rojo aunque se muestre sin signo. */
+#total-gastos { color: var(--color-negativo-alto); }
+
+/* ====== Lista de movimientos ====== */
+.lista { padding: 0 0 8px; }
+
+.grupo-dia { margin-top: 18px; }
+
+.cabecera-dia {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 16px 5px;
+  margin-bottom: 1px;
+  border-bottom: 1px solid var(--color-primary-medium);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-primary-medium);
+}
+.cabecera-dia span:last-child {
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  letter-spacing: 0;
+  font-size: 11px;
+}
+/* El selector de arriba pesa más que .negativo por sí sola, así que hay que
+   repetirlo aquí dentro para que el rojo del total del día gane. */
+.cabecera-dia .negativo { color: var(--color-negativo); }
+.cabecera-dia .positivo { color: var(--color-positivo); }
+
+.movimiento {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+/* Filas alternas, como en las tablas de datos del sistema. */
+.movimiento:nth-child(even) { background: var(--color-surface-alt); }
+.movimiento:active { background: var(--color-primary-pale); }
+
+.movimiento-icono {
+  width: 30px;
+  font-size: 19px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.movimiento-texto { flex: 1; min-width: 0; }
+.movimiento-categoria { font-size: 14.5px; font-weight: 500; }
+.movimiento-nota {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--color-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.movimiento-importe {
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.positivo { color: var(--color-positivo); }
+.negativo { color: var(--color-negativo); }
+
+.movimiento-borrar {
+  width: 28px; height: 28px;
+  font-size: 13px;
+  color: var(--color-muted);
+  border-radius: var(--radio);
+  flex-shrink: 0;
+}
+.movimiento-borrar:active { background: var(--color-negativo); color: #FFFFFF; }
+
+/* Estado vacío: tratado como un callout informativo del sistema. */
+.vacio {
+  margin: 32px 16px;
+  padding: 16px;
+  background: var(--color-accent-soft);
+  border-left: 3px solid var(--color-accent);
+  color: var(--color-on-surface);
+  font-size: 13.5px;
+}
+.vacio strong { display: block; font-weight: 600; margin-bottom: 4px; }
+
+/* ====== Barra inferior ====== */
+.barra-inferior {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 20;
+  padding: 10px 16px calc(10px + var(--seguro-abajo));
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-primary);
+}
+
+.boton-anadir {
+  display: block;
+  width: 100%;
+  padding: 13px;
+  background: #0F1F3D;
+  color: #FFFFFF;
+  border: 1px solid #0F1F3D;
+  border-radius: var(--radio);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.boton-anadir:active { background: #2E4A7D; }
+
+/* ====== Hojas (alta y categorías) ====== */
+.fondo-oscuro {
+  position: fixed; inset: 0;
+  background: rgba(15, 31, 61, 0.55);
+  z-index: 30;
+}
+
+.hoja {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 40;
+  background: var(--color-surface);
+  border-top: 2px solid var(--color-accent);
+  padding: 10px 16px calc(14px + var(--seguro-abajo));
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  max-height: 94dvh;
+  overflow-y: auto;
+}
+.hoja[hidden] { display: none; }
+
+.fondo-encima { z-index: 50; }
+.hoja-encima  { z-index: 60; }
+
+.hoja-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hueco { width: 62px; }
+
+.boton-texto {
+  color: var(--color-primary-medium);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 2px;
+  min-width: 62px;
+}
+#cambiar-fecha { text-align: right; }
+
+.conmutador { display: flex; border: 1px solid var(--color-primary); border-radius: var(--radio); overflow: hidden; }
+.conmutador-opcion {
+  padding: 6px 18px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-primary-medium);
+}
+.conmutador-opcion.activa { background: var(--color-primary); color: #FFFFFF; }
+:root[data-theme="dark"] .conmutador-opcion.activa { background: var(--color-primary-medium); }
+
+.importe {
+  display: block;
+  text-align: center;
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 38px;
+  font-weight: 500;
+  padding: 6px 0 2px;
+  border-bottom: 1px solid var(--color-accent);
+}
+.importe.en-cero { color: var(--color-muted); }
+
+.entrada-nota, .entrada-icono {
+  width: 100%;
+  padding: 9px 11px;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--color-on-surface);
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary-medium);
+  border-radius: var(--radio);
+}
+.entrada-nota::placeholder { color: var(--color-muted); font-style: italic; }
+.entrada-nota:focus, .entrada-icono:focus { outline: none; border-color: var(--color-accent); }
+
+/* ====== Parrilla de categorías ====== */
+.categorias {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.categoria {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 3px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radio);
+  font-size: 10px;
+  line-height: 1.25;
+  text-align: center;
+}
+.categoria span:first-child { font-size: 18px; }
+/* La elegida usa los colores del callout informativo: fondo dorado pálido + filete dorado. */
+.categoria.elegida {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+.categoria-nueva { border-style: dashed; color: var(--color-primary-medium); }
+
+/* ====== Teclado numérico ====== */
+.teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+.teclado button {
+  padding: 12px 0;
+  font-family: 'IBM Plex Mono', 'Courier New', monospace;
+  font-size: 20px;
+  color: var(--color-on-surface);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radio);
+}
+.teclado button:active { background: var(--color-primary-pale); }
+.tecla-suave { color: var(--color-primary-medium); font-size: 15px; }
+
+/* ====== Botón guardar / crear ====== */
+.boton-guardar {
+  padding: 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: var(--radio);
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  color: #FFFFFF;
+}
+:root[data-theme="dark"] .boton-guardar { background: var(--color-accent); border-color: var(--color-accent); color: #0F1F3D; }
+.boton-guardar:disabled {
+  background: var(--color-surface-alt);
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  cursor: default;
+}
+
+/* ====== Pantalla de categorías ====== */
+.lista-categorias {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  max-height: 40dvh;
+  border-top: 1px solid var(--color-primary);
+}
+
+.fila-categoria {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+.fila-categoria:nth-child(even) { background: var(--color-surface-alt); }
+.fila-categoria-icono { font-size: 18px; width: 26px; text-align: center; }
+.fila-categoria-nombre { flex: 1; font-size: 14px; }
+
+.formulario-categoria {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 11px;
+  border-top: 1px solid var(--color-accent);
+}
+
+.fila-emojis { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 3px; }
+.fila-emojis button {
+  flex-shrink: 0;
+  width: 38px; height: 38px;
+  font-size: 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radio);
+}
+.fila-emojis button:active { background: var(--color-primary-pale); }
+
+.fila-nueva { display: flex; gap: 7px; }
+.entrada-icono { width: 54px; text-align: center; font-size: 18px; flex-shrink: 0; }
+
+.selector-fecha { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+
+/* En ordenador, ancho de lectura contenido. */
+@media (min-width: 640px) {
+  body { max-width: 460px; margin: 0 auto; border-left: 1px solid var(--color-border); border-right: 1px solid var(--color-border); }
+  .hoja, .barra-inferior { max-width: 460px; margin: 0 auto; }
+}
