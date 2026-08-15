@@ -1038,6 +1038,27 @@ if (!('serviceWorker' in navigator)) {
     caches.keys().then((nombres) => Promise.all(nombres.map((n) => caches.delete(n)))).catch(() => {});
   }
 } else {
+  // Si al abrir ya había un service worker mandando, es que la app venía de una
+  // copia guardada. Lo apuntamos ANTES de registrar nada.
+  const veniaDeCopiaGuardada = !!navigator.serviceWorker.controller;
+  let recargando = false;
+
+  /**
+   * Cuando una versión nueva toma el mando, recargamos una sola vez.
+   *
+   * Sin esto, publicar un cambio y abrir la app te seguía enseñando la versión
+   * anterior: el service worker nuevo se instala en esa visita, pero la página
+   * ya se había cargado de la copia vieja, y había que cerrarla y abrirla otra
+   * vez. Parecía que la publicación no había funcionado.
+   */
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // La primera instalación de todas también dispara esto, y ahí no hay nada
+    // viejo que refrescar: recargar sería un parpadeo gratuito.
+    if (!veniaDeCopiaGuardada || recargando) return;
+    recargando = true;
+    location.reload();
+  });
+
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js')
       .catch((error) => console.warn('Modo offline no disponible:', error));
