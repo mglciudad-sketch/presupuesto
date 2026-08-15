@@ -41,8 +41,18 @@ IndexedDB, **solo en el dispositivo**: no hay servidor, ni cuenta, ni nube.
 | `presupuesto-v2` | Fase 2b: rejilla de meses, confirmar borrado, contraste en oscuro |
 | `presupuesto-v3` | *(no llegó a publicarse: se quedó corta durante la fase 3)* |
 | `presupuesto-v4` | Fase 3 completa: gastos fijos, y sin service worker en local |
+| `presupuesto-v5` | La app se recarga sola al entrar una versión nueva |
 
 `VERSION_DB` va por **2** (v1 → v2 añadió el almacén `recurrentes`).
+
+**Fase 3 validada en el iPhone el 15/08/2026.** A partir de aquí la app tiene
+datos reales: cualquier cambio en `js/db.js` debe conservarlos.
+
+> **Las PWA se actualizan a la segunda.** Al abrir, el navegador sirve su copia
+> guardada y descarga la nueva en paralelo, así que el primer arranque tras
+> publicar enseña todavía lo anterior. Parece que la publicación ha fallado, y no
+> ha fallado. Desde la v5 la app escucha `controllerchange` y se recarga sola,
+> pero si algún día ese código se toca, este es el síntoma que hay que reconocer.
 
 ### Lo que entró en la 2b
 
@@ -177,6 +187,25 @@ evolución. Los colores de categoría **ya están guardados** en cada categoría
 - **No se puede borrar una categoría en uso**: dejaría movimientos huérfanos.
 - **Las fuentes se sirven desde el proyecto**, no desde Google: la app tiene que
   funcionar sin cobertura.
+
+---
+
+## ⚠️ Ya hay datos reales
+
+Desde el 15/08/2026 Miguel usa la app en su iPhone con sus movimientos de verdad.
+Viven **solo ahí**, en el IndexedDB del móvil: no hay servidor, ni copia, ni
+manera de recuperarlos si se pierden. Consecuencias:
+
+- **Ninguna migración puede borrar ni recrear un almacén.** El patrón bueno ya
+  está en `abrirDB()`: `if (!db.objectStoreNames.contains(...))` y solo añadir.
+  Al subir `VERSION_DB`, probar antes la migración partiendo de una base de la
+  versión anterior **con datos dentro**, y comprobar que siguen ahí.
+- Los datos de `localhost` son de pruebas y no tienen nada que ver con los del
+  móvil: son orígenes distintos y cada uno tiene su almacén. Borrar los de local
+  no toca los suyos.
+- **La fase 6 incluye exportar/importar copia de seguridad.** Cuanto antes se
+  haga, menos expuesto está todo esto. Si en algún momento hay que elegir qué
+  adelantar, ese es el candidato.
 
 ---
 
