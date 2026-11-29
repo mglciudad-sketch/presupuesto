@@ -8,7 +8,7 @@ import {
   sembrarCategoriasSiHaceFalta, obtenerCategorias, guardarCategoria, borrarCategoria,
   contarUsosDeCategoria, guardarMovimiento, borrarMovimiento, movimientosDelMes,
   mesesConMovimientos, obtenerRecurrentes, guardarRecurrente, borrarRecurrente,
-  marcarOcurrenciaResuelta,
+  marcarOcurrenciaResuelta, exportarTodo,
 } from './db.js';
 import {
   formatearEuros, formatearNumero, hoy, mesDeFecha, nombreMes, desplazarMes, etiquetaDia,
@@ -266,8 +266,89 @@ function desplazarAnio(anios) {
 
 // ====== Menú ======
 
-function abrirMenu()  { elementos.hojaMenu.hidden = false; elementos.fondoMenu.hidden = false; }
+function abrirMenu() {
+  elementos.hojaMenu.hidden = false;
+  elementos.fondoMenu.hidden = false;
+  prepararCopia();
+}
 function cerrarMenu() { elementos.hojaMenu.hidden = true;  elementos.fondoMenu.hidden = true;  }
+
+// ====== Copia de seguridad ======
+//
+// Tus datos viven solo en este móvil. «Exportar copia» los guarda en un archivo
+// .json que tú pones a salvo (por ejemplo, Guardar en Archivos → OneDrive).
+//
+// La copia se prepara AL ABRIR el menú, no al tocar el botón. Motivo: Safari solo
+// deja abrir el menú de Compartir si se hace en el mismo instante del toque. Si
+// antes hubiera que esperar a leer la base de datos, Safari lo bloquearía.
+
+let copiaPreparada = null;   // { archivo, resumen } listo para compartir
+
+async function prepararCopia() {
+  copiaPreparada = null;
+  const detalle = $('menu-exportar-detalle');
+  detalle.textContent = 'Preparando…';
+  try {
+    const copia = await exportarTodo();
+    const texto = JSON.stringify(copia, null, 2);
+    const nombre = `presupuesto-copia-${hoy()}.json`;
+    copiaPreparada = {
+      archivo: new File([texto], nombre, { type: 'application/json' }),
+      resumen: [contar(copia.movimientos.length, 'apunte', 'apuntes'),
+                contar(copia.categorias.length, 'categoría', 'categorías'),
+                contar(copia.recurrentes.length, 'fijo', 'fijos')].join(' · '),
+    };
+    detalle.textContent = copiaPreparada.resumen + textoUltimaCopia();
+  } catch (error) {
+    detalle.textContent = 'No se ha podido leer los datos';
+    console.error(error);
+  }
+}
+
+const contar = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+function textoUltimaCopia() {
+  let ultima = null;
+  try { ultima = localStorage.getItem('ultimaCopia'); } catch { /* sin almacenamiento */ }
+  if (!ultima) return ' · aún no has hecho ninguna';
+  const [a, m, d] = ultima.split('-');
+  return ` · última: ${d}/${m}/${a}`;
+}
+
+function apuntarUltimaCopia() {
+  try { localStorage.setItem('ultimaCopia', hoy()); } catch { /* no es grave */ }
+}
+
+function exportarCopia() {
+  if (!copiaPreparada) {
+    alert('La copia aún se está preparando. Espera un segundo y vuelve a tocar.');
+    return;
+  }
+  const { archivo } = copiaPreparada;
+
+  // iPhone: abre el menú de Compartir para elegir dónde guardarla.
+  if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+    navigator.share({ files: [archivo], title: 'Copia del presupuesto' })
+      .then(() => { apuntarUltimaCopia(); cerrarMenu(); })
+      .catch((error) => {
+        if (error.name === 'AbortError') return;          // has cancelado tú
+        alert('No se ha podido compartir la copia: ' + error.message);
+      });
+    return;
+  }
+
+  // Ordenador: se descarga como un archivo normal.
+  const url = URL.createObjectURL(archivo);
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = archivo.name;
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  apuntarUltimaCopia();
+  cerrarMenu();
+}
 
 // ====== Gastos e ingresos fijos ======
 
@@ -865,6 +946,7 @@ function conectarEventos() {
   elementos.fondoMenu.addEventListener('click', cerrarMenu);
   $('menu-categorias').addEventListener('click', () => { cerrarMenu(); abrirCategorias('gasto'); });
   $('menu-fijos').addEventListener('click', abrirFijos);
+  $('menu-exportar').addEventListener('click', exportarCopia);
 
   // --- Gastos fijos ---
   $('cerrar-fijos').addEventListener('click', cerrarFijos);

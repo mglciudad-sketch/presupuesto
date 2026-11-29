@@ -10,7 +10,7 @@
 // Al cambiar este número se tira la copia vieja y se descarga todo de nuevo.
 // Hay que subirlo CADA VEZ que modifiquemos algún archivo de la app, o el móvil
 // seguirá enseñando la versión antigua para siempre.
-const VERSION = 'presupuesto-v5';
+const VERSION = 'presupuesto-v6';
 
 const ARCHIVOS = [
   './',

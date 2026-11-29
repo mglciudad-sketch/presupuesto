@@ -168,6 +168,34 @@ export async function todosLosMovimientos() {
   return conAlmacen(MOVIMIENTOS, 'readonly', (almacen) => promesa(almacen.getAll()));
 }
 
+// --- Copia de seguridad ---
+
+/**
+ * Lee TODO lo guardado para hacer una copia: movimientos, categorías y fijos.
+ * Solo lee: no escribe ni cambia nada de la base de datos.
+ * Usa una única transacción para los tres almacenes, así la copia es una foto
+ * coherente de un mismo instante (no puede colarse un apunte entre una lectura
+ * y la siguiente).
+ */
+export async function exportarTodo() {
+  const db = await abrirDB();
+  const transaccion = db.transaction([MOVIMIENTOS, CATEGORIAS, RECURRENTES], 'readonly');
+  const [movimientos, categorias, recurrentes] = await Promise.all([
+    promesa(transaccion.objectStore(MOVIMIENTOS).getAll()),
+    promesa(transaccion.objectStore(CATEGORIAS).getAll()),
+    promesa(transaccion.objectStore(RECURRENTES).getAll()),
+  ]);
+  return {
+    app: 'presupuesto',
+    formatoCopia: 1,
+    versionDB: VERSION_DB,
+    exportado: new Date().toISOString(),
+    movimientos,
+    categorias,
+    recurrentes,
+  };
+}
+
 // --- Recurrentes (gastos e ingresos fijos) ---
 //
 // Un recurrente NO es un movimiento: es la *plantilla* de un movimiento que se
