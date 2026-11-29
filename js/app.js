@@ -328,7 +328,9 @@ function exportarCopia() {
 
   // iPhone: abre el menú de Compartir para elegir dónde guardarla.
   if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
-    navigator.share({ files: [archivo], title: 'Copia del presupuesto' })
+    // Solo el archivo: si se añade `title`, iOS lo guarda como un segundo
+    // archivo de texto al lado de la copia (pasó en la v6).
+    navigator.share({ files: [archivo] })
       .then(() => { apuntarUltimaCopia(); cerrarMenu(); })
       .catch((error) => {
         if (error.name === 'AbortError') return;          // has cancelado tú

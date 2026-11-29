@@ -31,7 +31,7 @@ IndexedDB, **solo en el dispositivo**: no hay servidor, ni cuenta, ni nube.
 | 3 | **Recurrentes**: nómina, alquiler, suscripciones que se recuerdan solas | ✅ Hecha |
 | 4 | Ver en qué se va el dinero: gráfico por categoría, evolución mensual | ⬜ Siguiente |
 | 5 | Visión anual: 12 meses de un vistazo, ahorro acumulado, proyección | ⬜ |
-| 6 | Pulido: exportar/importar backup, buscador, edición de movimientos | 🟨 Exportar copia hecho (v6, sin publicar); falta importar |
+| 6 | Pulido: exportar/importar backup, buscador, edición de movimientos | 🟨 Exportar copia publicado (v6-v7); falta importar |
 
 ### Qué hay publicado
 
@@ -42,7 +42,8 @@ IndexedDB, **solo en el dispositivo**: no hay servidor, ni cuenta, ni nube.
 | `presupuesto-v3` | *(no llegó a publicarse: se quedó corta durante la fase 3)* |
 | `presupuesto-v4` | Fase 3 completa: gastos fijos, y sin service worker en local |
 | `presupuesto-v5` | La app se recarga sola al entrar una versión nueva |
-| `presupuesto-v6` | *(preparada el 29/11/2026, sin publicar)* Ajustes → «Exportar copia»: guarda movimientos, categorías y fijos en un `.json` |
+| `presupuesto-v6` | Ajustes → «Exportar copia»: guarda movimientos, categorías y fijos en un `.json` (publicada el 29/11/2026) |
+| `presupuesto-v7` | Compartir envía solo el archivo: con `title`, iOS guardaba además un archivo «texto» |
 
 `VERSION_DB` va por **2** (v1 → v2 añadió el almacén `recurrentes`).
 
@@ -207,7 +208,7 @@ manera de recuperarlos si se pierden. Consecuencias:
 - **La fase 6 incluye exportar/importar copia de seguridad.** Cuanto antes se
   haga, menos expuesto está todo esto. Si en algún momento hay que elegir qué
   adelantar, ese es el candidato.
-- **Exportar ya está hecho (v6, 29/11/2026, pendiente de publicar).** Ajustes →
+- **Exportar ya está hecho (v6, publicada el 29/11/2026; v7 quita el archivo «texto» extra).** Ajustes →
   «Exportar copia» lee los tres almacenes en una sola transacción de lectura y
   genera `presupuesto-copia-AAAA-MM-DD.json` (`app`, `formatoCopia: 1`,
   `versionDB`, `exportado`, `movimientos`, `categorias`, `recurrentes`). No
